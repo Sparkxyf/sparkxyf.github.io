@@ -192,7 +192,7 @@ Server 层通过**存储引擎 API**（handler API）调用引擎。这组接口
 |**优化器**（Optimizer）|有多个索引时选用哪个，多表关联时决定连接顺序；执行方式到这里就定了|`ID` 是主键，决定走主键索引|—|
 |**执行器**（Executor）|先检查对表有没有查询权限，再按表的引擎调用引擎接口|调用 InnoDB“取满足 ID=10 的第一行”，再调用“取下一行”，直到不满足|`ERROR 1142 ... SELECT command denied`|
 
-优化器的选择不改变结果，只改变效率。例如 `select * from t1 join t2 using(ID) where t1.c=10 and t2.d=20`，先在 t1 里找 `c=10` 再去 t2 关联，和先在 t2 里找 `d=20` 再去 t1 关联，结果相同、代价不同，由优化器按成本挑一个。优化器怎么估算成本、什么时候会选错，见《MySQL查询优化》和《MySQL索引》。
+优化器的选择不改变结果，只改变效率。例如 `select * from t1 join t2 using(ID) where t1.c=10 and t2.d=20`，先在 t1 里找 `c=10` 再去 t2 关联，和先在 t2 里找 `d=20` 再去 t1 关联，结果相同、代价不同，由优化器按成本挑一个。优化器怎么估算成本、什么时候会选错，见[《MySQL查询优化》](6%20MySQL查询优化)和[《MySQL索引》](3%20MySQL索引)。
 
 **为什么执行器还要再查一次权限？** 有些表要到执行时才知道会用到，比如触发器里操作的表，所以表权限不能全部在优化器之前查完；优化器之前另有一次预检查（precheck）。对没有表权限的用户，即使列名写错也先报没有权限，避免泄露表结构。
 
@@ -207,7 +207,7 @@ Server 层通过**存储引擎 API**（handler API）调用引擎。这组接口
 
 `rows_examined` 在执行器每次调用引擎取行时累加。有时执行器调用一次，引擎内部要扫描多行，所以它和引擎实际扫描的行数不完全相同。
 
-InnoDB 收到“取 ID=10”的调用后，先在内存的 Buffer Pool 里找 ID=10 所在的页，找不到才去读 `T.ibd`，见第 4、6 章。更新语句也走这条链路，只是执行器拿到行以后还要改它，并写 redo log 和 binlog，两份日志靠两阶段提交保持一致，见《MySQL日志》。
+InnoDB 收到“取 ID=10”的调用后，先在内存的 Buffer Pool 里找 ID=10 所在的页，找不到才去读 `T.ibd`，见第 4、6 章。更新语句也走这条链路，只是执行器拿到行以后还要改它，并写 redo log 和 binlog，两份日志靠两阶段提交保持一致，见[《MySQL日志》](2%20MySQL日志)。
 
 ## 2 连接管理与查询缓存
 
@@ -226,11 +226,11 @@ InnoDB 收到“取 ID=10”的调用后，先在内存的 Buffer Pool 里找 ID
 |建连步骤|做什么|影响|
 |---|---|---|
 |**1 认证**|校验用户名、来源主机和密码；用户名加主机才算一个用户，`ua@ip1` 和 `ua@ip2` 是两个用户|失败报 `Access denied for user`|
-|**2 取权限**|从权限表查出用户权限，拷进这个连接的线程对象|之后这个连接的全局权限都按这份拷贝判断，管理员改了全局权限只对新连接生效；库、表级权限的生效时机见《MySQL运维与故障处理》|
+|**2 取权限**|从权限表查出用户权限，拷进这个连接的线程对象|之后这个连接的全局权限都按这份拷贝判断，管理员改了全局权限只对新连接生效；库、表级权限的生效时机见[《MySQL运维与故障处理》](8%20MySQL运维与故障处理)|
 |**3 分配线程**|每个连接对应一个线程，这个连接的查询只在这个线程里执行；线程缓存里有空闲线程就直接复用|`thread_cache_size` 控制缓存多少个线程，`Threads_created` 持续增长说明缓存不够|
 
 - **连接慢不是因为库里表多。** 建连只做握手、校验和取权限，和表的数量无关。命令行客户端连上后默认会执行 `show databases`、`show tables`，在本地构建表名自动补全的哈希表，表多时慢的是这一步；连接时加 `-A` 关掉自动补全，就能马上连上。
-- **协议是半双工的。** 客户端用一个数据包发出整条语句，语句太长会超过 `max_allowed_packet` 被拒；服务器返回结果时，客户端必须把整个结果集收完，不能读到一半叫停，所以只要前几行就该在 SQL 里写 `limit`。大查询的结果在 Server 层是边读边发的，不会整表攒在内存里，见《MySQL运维与故障处理》。
+- **协议是半双工的。** 客户端用一个数据包发出整条语句，语句太长会超过 `max_allowed_packet` 被拒；服务器返回结果时，客户端必须把整个结果集收完，不能读到一半叫停，所以只要前几行就该在 SQL 里写 `limit`。大查询的结果在 Server 层是边读边发的，不会整表攒在内存里，见[《MySQL运维与故障处理》](8%20MySQL运维与故障处理)。
 - **连接特别多时**，可以用线程池插件，让少量线程服务大量连接，避免线程数跟着连接数一起涨。
 
 8.0 起默认认证插件从 `mysql_native_password` 改为 `caching_sha2_password`（SHA-256 散列，用缓存降低连接延迟）；8.4 起 `mysql_native_password` 默认不启用，要用得以 `--mysql-native-password=ON` 启动。
@@ -247,7 +247,7 @@ InnoDB 收到“取 ID=10”的调用后，先在内存的 Buffer Pool 里找 ID
 |每天早上应用都连不上库，重启应用才好|下班到第二天上班超过 10 小时，连接空闲超过 8 小时被服务器断开，程序没有重连，继续用断掉的连接，报 `Lost connection to MySQL server during query`|应用的连接池做断线重连或保活；或者把超时时间调长|
 |MySQL 内存涨得很快，被系统 OOM 杀掉，表现为“异常重启”|执行过程中临时使用的内存挂在连接对象上，连接断开才释放；长连接一直不断，内存越积越多|定期断开长连接，或执行过占内存的大查询后断开重连；5.7 提供了客户端接口 `mysql_reset_connection`（不是 SQL 语句），把连接恢复到刚建立时的状态，不用重连和重新鉴权|
 
-反过来，短连接太多会引发连接风暴，处理办法见《MySQL运维与故障处理》。
+反过来，短连接太多会引发连接风暴，处理办法见[《MySQL运维与故障处理》](8%20MySQL运维与故障处理)。
 
 ### 2.3 查询缓存
 
@@ -334,7 +334,7 @@ Memory 表快，主要因为数据全在内存，哈希索引只是次要原因�
 |结构|存什么|大小怎么定|例子|
 |---|---|---|---|
 |**数据页、索引页**|从表空间读进来的 16KB 页，主键索引和二级索引都按页缓存|`innodb_buffer_pool_size`|ID=10 所在的主键叶子页|
-|**undo 页**|事务回滚和多版本读要用的旧版本（见《MySQL日志》）|同上|`update T` 之前的旧值|
+|**undo 页**|事务回滚和多版本读要用的旧版本（见[《MySQL日志》](2%20MySQL日志)）|同上|`update T` 之前的旧值|
 |**Change Buffer**|还没合并到二级索引页上的修改|`innodb_change_buffer_max_size`，默认最多占 Buffer Pool 的 25%|往索引 `k` 插入、但目标页不在内存时记下的修改|
 |**自适应哈希索引**|InnoDB 给热点页自动建的哈希索引|自动管理|反复执行 `where ID=10` 后为它所在页建的哈希项|
 |**锁信息、数据字典信息**|行锁结构，表和索引的元数据|自动管理|—|
@@ -352,7 +352,7 @@ Memory 表快，主要因为数据全在内存，哈希索引只是次要原因�
 |**2a 命中**|直接读内存里的页。事务提交后磁盘上的页可能还是旧的，但内存页一定是最新的，读它就对，不需要先应用 redo log|
 |**2b 未命中**|从 Free 链表拿一个空闲页；没有空闲页就淘汰 LRU 尾部的页，干净页直接复用，脏页要先刷回磁盘。然后把磁盘上 16KB 的页读进来，插到 LRU 的 old 区头部（见 4.3）|
 |**3 页内查找**|在页里用页目录二分，找到 ID=10（见 6.6）|
-|**4 如果是更新**|改的是内存里的页，这个页就成了**脏页**（dirty page），挂到 Flush 链表上，等后台线程刷回磁盘；为了宕机不丢，修改前先写 redo（WAL，见《MySQL日志》）|
+|**4 如果是更新**|改的是内存里的页，这个页就成了**脏页**（dirty page），挂到 Flush 链表上，等后台线程刷回磁盘；为了宕机不丢，修改前先写 redo（WAL，见[《MySQL日志》](2%20MySQL日志)）|
 
 |链表|管什么|例子|
 |---|---|---|
@@ -364,7 +364,7 @@ Memory 表快，主要因为数据全在内存，哈希索引只是次要原因�
 
 怎么配、怎么看：
 
-- **大小**：`innodb_buffer_pool_size` 常见的经验值是物理内存的 60%～80%，更稳妥的是从总内存里扣掉操作系统、连接等开销再定，算法见《MySQL运维与故障处理》。单机数据量到 TB 级很常见，Buffer Pool 装不下全部数据是常态，所以淘汰策略很关键；能装下活跃数据时性能最好，再加内存也不会更快。
+- **大小**：`innodb_buffer_pool_size` 常见的经验值是物理内存的 60%～80%，更稳妥的是从总内存里扣掉操作系统、连接等开销再定，算法见[《MySQL运维与故障处理》](8%20MySQL运维与故障处理)。单机数据量到 TB 级很常见，Buffer Pool 装不下全部数据是常态，所以淘汰策略很关键；能装下活跃数据时性能最好，再加内存也不会更快。
 - **命中率**：`show engine innodb status` 里的 `Buffer pool hit rate`，它显示的是过去一段时间的平均值；也可以用状态变量算：命中率 = `Innodb_buffer_pool_read_requests` /（`Innodb_buffer_pool_read_requests` + `Innodb_buffer_pool_read_ahead` + `Innodb_buffer_pool_reads`），其中 `Innodb_buffer_pool_reads` 是从磁盘读页的次数。命中率突然下降，先查有没有大扫描冲掉了热数据。
 - **多实例**：`innodb_buffer_pool_instances` 把 Buffer Pool 切成多个实例，每个页按哈希值分到其中一个，减少对同一把锁的争用，`information_schema.INNODB_BUFFER_POOL_STATS` 可以分实例查看。8.0 默认 8 个（Buffer Pool 小于 1GiB 时为 1 个）；8.4 改为：不超过 1GiB 时为 1，否则取“Buffer Pool 大小 / chunk 大小的一半”和“逻辑 CPU 数的 1/4”中较小的值，范围 1～64。
 - **大 Buffer Pool 的代价**：重启后要很久才能把热数据重新读进来（预热）；脏页多时关库也慢。
@@ -460,12 +460,12 @@ Memory 表快，主要因为数据全在内存，哈希索引只是次要原因�
 
 |情况|为什么防不住|怎么办|
 |---|---|---|
-|**冷表小于 Buffer Pool 的 3/8，被反复扫描，两次相隔超过 1 秒**|整张冷表都装得进 old 区，第二次扫描时这些页还在，而且已经待满 1 秒，于是被移进 young 区，挤掉热数据|避免对冷表反复全表扫描，比如 join 时给被驱动表的关联字段加索引，不走 Block Nested-Loop（见《MySQL查询优化》）|
+|**冷表小于 Buffer Pool 的 3/8，被反复扫描，两次相隔超过 1 秒**|整张冷表都装得进 old 区，第二次扫描时这些页还在，而且已经待满 1 秒，于是被移进 young 区，挤掉热数据|避免对冷表反复全表扫描，比如 join 时给被驱动表的关联字段加索引，不走 Block Nested-Loop（见[《MySQL查询优化》](6%20MySQL查询优化)）|
 |**冷表很大，被 join 反复扫描**|old 区一直被冷页刷新，业务正常访问的页进了 old 区，不到 1 秒就被挤出去，没机会进 young 区，young 区得不到更新|同上；扫描结束后 IO 压力马上消失，但命中率要靠后续查询慢慢恢复|
 |**活跃的热数据超过 Buffer Pool 的 63%**|young 区装不下全部热数据|把 `innodb_old_blocks_pct` 调小（例如 20），让 young 区变大|
 |**任何全表扫描**|LRU 只保护内存，扫描本身仍要大量读盘|高峰期不要在主库上做全表扫描；要读大量数据就按主键分批，每批记下最大 ID，下一批用 `where ID > N`|
 
-Server 层这一侧，大查询的结果是边读边发的，一个查询发送结果时只占一个 `net_buffer`，所以对 100G 内存的机器扫 200G 的表不会把内存打爆，见《MySQL运维与故障处理》。
+Server 层这一侧，大查询的结果是边读边发的，一个查询发送结果时只占一个 `net_buffer`，所以对 100G 内存的机器扫 200G 的表不会把内存打爆，见[《MySQL运维与故障处理》](8%20MySQL运维与故障处理)。
 
 ### 4.4 Change Buffer
 
@@ -527,7 +527,7 @@ select * from T where k in (10, 900);
 |写完马上就查的表|反而差|每次写完立刻触发 merge，随机读一次没省，还多了维护 Change Buffer 的开销；这种表可以关掉 Change Buffer|
 |放在机械盘上的历史库|最好|随机读最贵；尽量用普通索引，并把 Change Buffer 开大|
 
-一个真实的案例：某个业务库插入量很大，有人把一个普通索引改成了唯一索引，第二天 Buffer Pool 命中率从 99% 掉到 75%，更新全部堵住。所以业务能保证不重复时，二级索引优先用普通索引；业务要求数据库来保证唯一时，正确性优先，仍要建唯一索引，具体取舍见《MySQL索引》。
+一个真实的案例：某个业务库插入量很大，有人把一个普通索引改成了唯一索引，第二天 Buffer Pool 命中率从 99% 掉到 75%，更新全部堵住。所以业务能保证不重复时，二级索引优先用普通索引；业务要求数据库来保证唯一时，正确性优先，仍要建唯一索引，具体取舍见[《MySQL索引》](3%20MySQL索引)。
 
 |参数|作用|取值|
 |---|---|---|
@@ -558,7 +558,7 @@ B+ 树查一行要从根走到叶子，一般 3～4 次页访问；哈希查找�
 
 **redo 记录先写进 Log Buffer，再按时机顺序写进 redo 文件；它不在 Buffer Pool 里，大小由 `innodb_log_buffer_size` 决定，只要能装下每秒产生的 redo 就够用。**
 
-`update T set k=k+1 where ID=10` 改完内存页后产生的 redo，先放在 Log Buffer 里，由 Master Thread 每秒刷一次（见 5.2），事务提交时刷到哪一步由 `innodb_flush_log_at_trx_commit` 决定，见《MySQL日志》。
+`update T set k=k+1 where ID=10` 改完内存页后产生的 redo，先放在 Log Buffer 里，由 Master Thread 每秒刷一次（见 5.2），事务提交时刷到哪一步由 `innodb_flush_log_at_trx_commit` 决定，见[《MySQL日志》](2%20MySQL日志)。
 
 8.0 起 `innodb_log_buffer_size` 可以动态调整，默认 16MiB；8.4 把默认值改为 64MiB。
 
@@ -574,7 +574,7 @@ B+ 树查一行要从根走到叶子，一般 3～4 次页访问；哈希查找�
 |---|---|---|---|
 |**Master Thread**|核心调度线程：周期性地刷 Log Buffer、合并 Change Buffer，并按脏页比例触发刷脏（见 5.2）|`innodb_io_capacity`，决定每批合并、刷新多少页|`show engine innodb status` 的 BACKGROUND THREAD 段，`srv_master_thread loops` 后面的 1_second、sleeps、10_second 次数|
 |**IO Thread**|InnoDB 大量使用异步 IO（AIO），IO Thread 负责这些读写请求的回调；分读线程、写线程，另有一个 insert buffer 线程和一个 log 线程|`innodb_read_io_threads`、`innodb_write_io_threads`，各 4 个|FILE I/O 段：thread 0 是 insert buffer thread，1 是 log thread，之后是读线程和写线程，读线程的编号总比写线程小|
-|**Purge Thread**|事务提交后，被标记删除的记录和不再需要的 undo 页要回收；purge 确认已经没有读视图需要这些旧版本，才真正删除（见《MySQL日志》）|`innodb_purge_threads`|—|
+|**Purge Thread**|事务提交后，被标记删除的记录和不再需要的 undo 页要回收；purge 确认已经没有读视图需要这些旧版本，才真正删除（见[《MySQL日志》](2%20MySQL日志)）|`innodb_purge_threads`|—|
 |**Page Cleaner Thread**|按 Flush 链表把脏页刷回磁盘，并保证 LRU 尾部有足够的空闲页可用，不让用户线程自己去刷|`innodb_page_cleaners`；`innodb_lru_scan_depth`（LRU 尾部要保留多少可用页，默认 1024）|`show engine innodb status` 的 `Modified db pages` 是当前脏页数|
 
 **异步 IO 为什么快？** 同步 IO 每发一个请求都要等它结束；AIO 可以连续发出多个请求，全部发完再等结果，还能把相邻的请求合并。例如要读 (8,6)、(8,7)、(8,8) 三个连续的 16KB 页，同步 IO 要读 3 次，AIO 发现它们连续，合成一次从 (8,6) 开始读 48KB。预读和刷脏页都通过 AIO 完成。Linux 上的原生 AIO 由 `innodb_use_native_aio` 控制，需要 libaio 库。
@@ -606,7 +606,7 @@ B+ 树查一行要从根走到叶子，一般 3～4 次页访问；哈希查找�
 
 刷脏页的工作有了 Page Cleaner Thread 之后交给它，Master Thread 只按上面的规则触发。主循环靠 sleep 实现，“每秒”只是大概的频率：负载大时它不一定睡满 1 秒，`srv_master_thread loops` 和 `sleeps` 两个计数的差值就能反映负载。
 
-`innodb_io_capacity` 表示磁盘每秒能做多少次 IO，默认 200，只相当于一块机械盘的能力，用 SSD 时要调到和磁盘 IOPS 相当；脏页比例阈值 `innodb_max_dirty_pages_pct` 在 5.x 默认 75。刷脏的触发条件和速度算法见《MySQL日志》。
+`innodb_io_capacity` 表示磁盘每秒能做多少次 IO，默认 200，只相当于一块机械盘的能力，用 SSD 时要调到和磁盘 IOPS 相当；脏页比例阈值 `innodb_max_dirty_pages_pct` 在 5.x 默认 75。刷脏的触发条件和速度算法见[《MySQL日志》](2%20MySQL日志)。
 
 关闭实例时，后台工作做到哪一步由 `innodb_fast_shutdown` 决定：
 
@@ -631,14 +631,14 @@ B+ 树查一行要从根走到叶子，一般 3～4 次页访问；哈希查找�
 |**参数文件** `my.cnf`|Server 层|启动参数：数据目录、各内存区大小等|按 `/etc/my.cnf`、`/etc/mysql/my.cnf`、`/usr/local/mysql/etc/my.cnf`、`~/.my.cnf` 的顺序读，同一参数以最后读到的为准|
 |**表结构定义** `.frm`|Server 层|每张表、每个视图的结构，不管用什么引擎|`T.frm`|
 |**错误日志**|Server 层|启动、运行、关闭过程的信息，不只有错误|`主机名.err`，排障先看它|
-|**慢查询日志、查询日志**|Server 层|执行时间超过 `long_query_time` 的语句；收到的所有请求|见《MySQL查询优化》|
-|**binlog**|Server 层|所有更改数据的操作|见《MySQL日志》|
+|**慢查询日志、查询日志**|Server 层|执行时间超过 `long_query_time` 的语句；收到的所有请求|见[《MySQL查询优化》](6%20MySQL查询优化)|
+|**binlog**|Server 层|所有更改数据的操作|见[《MySQL日志》](2%20MySQL日志)|
 |**socket、pid 文件**|Server 层|本机连接用的套接字；实例的进程号|`/tmp/mysql.sock`、`主机名.pid`|
 |**系统表空间** `ibdata1`|InnoDB|InnoDB 的数据字典、Change Buffer、doublewrite、undo，以及没开独立表空间的表|`innodb_data_file_path` 配置，可以由多个文件组成，例如 `ibdata1:2000M;ibdata2:2000M:autoextend`|
 |**独立表空间** `.ibd`|InnoDB|一张表的数据、索引和 Insert Buffer Bitmap 页|`T.ibd`，`ID=10` 就在这里|
-|**redo 文件** `ib_logfile0`、`ib_logfile1`|InnoDB|redo log，一组文件循环写|见《MySQL日志》|
+|**redo 文件** `ib_logfile0`、`ib_logfile1`|InnoDB|redo log，一组文件循环写|见[《MySQL日志》](2%20MySQL日志)|
 
-**独立表空间**由 `innodb_file_per_table` 控制，默认开启，建议任何时候都开：关着时表数据放在 `ibdata1` 里，`drop table` 也不会回收空间；开着时每张表一个 `.ibd`，`drop table` 直接删文件。开了独立表空间，`ibdata1` 也还会变大，因为 undo 等信息仍然放在里面：一个改了 284 万行却没提交的 `update`，能把 `ibdata1` 从 58MB 撑到 114MB，回滚以后也不会缩回去。`delete` 同样不会让 `.ibd` 变小，只是把空间标成可复用，回收空间要重建表，见《MySQL索引》。
+**独立表空间**由 `innodb_file_per_table` 控制，默认开启，建议任何时候都开：关着时表数据放在 `ibdata1` 里，`drop table` 也不会回收空间；开着时每张表一个 `.ibd`，`drop table` 直接删文件。开了独立表空间，`ibdata1` 也还会变大，因为 undo 等信息仍然放在里面：一个改了 284 万行却没提交的 `update`，能把 `ibdata1` 从 58MB 撑到 114MB，回滚以后也不会缩回去。`delete` 同样不会让 `.ibd` 变小，只是把空间标成可复用，回收空间要重建表，见[《MySQL索引》](3%20MySQL索引)。
 
 **参数**是键值对，用 `show variables like 'innodb_buffer_pool_size'` 查看，读取顺序用 `mysql --help | grep my.cnf` 查看。没有参数文件时，MySQL 按编译时的默认值启动。
 
@@ -834,9 +834,9 @@ B+ 树查一行要从根走到叶子，一般 3～4 次页访问；哈希查找�
 |**T**（int 主键，每行约 31 字节，算法见 6.4）|约 1200（每个指针记录 = 4 字节主键 + 4 字节页号 + 5 字节记录头）|约 500|约 60 万|约 7 亿|—|
 |**宽表**（bigint 主键，每行约 1KB）|约 940（8 + 4 + 5 = 17 字节一个指针）|约 15|约 1.4 万|约 1300 万|约 125 亿|
 
-这是装满时的上限；页分裂后页常常只有一半满，实际能装的行数要打折扣。树高 3 意味着查一行最多访问 3 个页，根页和上层页访问最频繁，基本常驻 Buffer Pool，真正要读盘的通常只有叶子页。B+ 树本身的结构和页分裂见《MySQL索引》。
+这是装满时的上限；页分裂后页常常只有一半满，实际能装的行数要打折扣。树高 3 意味着查一行最多访问 3 个页，根页和上层页访问最频繁，基本常驻 Buffer Pool，真正要读盘的通常只有叶子页。B+ 树本身的结构和页分裂见[《MySQL索引》](3%20MySQL索引)。
 
-**页比磁盘扇区大，所以会“写一半”。** 一个 16KB 的页要写很多个 512 字节的扇区，写到一半掉电，磁盘上就是一个前 4KB 新、后 12KB 旧的坏页。页尾的 File Trailer 用来发现这种坏页（见 6.6），修复它靠 doublewrite，见《MySQL日志》。
+**页比磁盘扇区大，所以会“写一半”。** 一个 16KB 的页要写很多个 512 字节的扇区，写到一半掉电，磁盘上就是一个前 4KB 新、后 12KB 旧的坏页。页尾的 File Trailer 用来发现这种坏页（见 6.6），修复它靠 doublewrite，见[《MySQL日志》](2%20MySQL日志)。
 
 ### 6.4 行格式
 
@@ -862,7 +862,7 @@ B+ 树查一行要从根走到叶子，一般 3～4 次页访问；哈希查找�
 |**其余列**|列本身的长度，NULL 不占空间|—|`k`：4 字节；`name`：3 字节|
 |**合计**|—|—|31 字节|
 
-表没有主键时，InnoDB 先找建表语句里第一个定义的非空唯一索引当主键；一个也没有，就自动加一个 6 字节的隐藏列 `DB_ROW_ID` 当主键。`DB_TRX_ID` 和 `DB_ROLL_PTR` 把同一行的各个版本串成版本链，MVCC 怎么用它们判断可见性见《MySQL事务》。
+表没有主键时，InnoDB 先找建表语句里第一个定义的非空唯一索引当主键；一个也没有，就自动加一个 6 字节的隐藏列 `DB_ROW_ID` 当主键。`DB_TRX_ID` 和 `DB_ROLL_PTR` 把同一行的各个版本串成版本链，MVCC 怎么用它们判断可见性见[《MySQL事务》](4%20MySQL事务)。
 
 记录头里最常用的字段：
 

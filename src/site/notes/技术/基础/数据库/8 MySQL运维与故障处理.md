@@ -98,7 +98,7 @@
 |**RPO**（Recovery Point Objective）|最多能接受丢失多长时间的数据|全量多久做一次，binlog 要不要实时归档|能接受丢 1 天，每天一次全量就够；订单、支付只能丢几分钟，binlog 必须实时归档到另一台机器|
 |**RTO**（Recovery Time Objective）|最多能接受多长时间恢复服务|用逻辑备份还是物理备份，要不要延迟备库|几百 GB 的库要在 30 分钟内恢复，逻辑备份导不回来，只能用物理备份并定期演练|
 
-- **实际 RPO 看最后一份可用的 binlog**：binlog 保留 30 天不等于 RPO 只有几秒。能恢复到哪一刻，取决于最后一份完整、可读、已经复制到独立故障域的 binlog：归档进程停过一小时，这一小时就补不回来。要监控“最新归档的 binlog 距今多久”。提交时不刷盘的配置（“双 1”之外）可能丢的最近事务，也要算进 RPO，刷盘参数见《MySQL日志》。
+- **实际 RPO 看最后一份可用的 binlog**：binlog 保留 30 天不等于 RPO 只有几秒。能恢复到哪一刻，取决于最后一份完整、可读、已经复制到独立故障域的 binlog：归档进程停过一小时，这一小时就补不回来。要监控“最新归档的 binlog 距今多久”。提交时不刷盘的配置（“双 1”之外）可能丢的最近事务，也要算进 RPO，刷盘参数见[《MySQL日志》](2%20MySQL日志)。
 - **定目标前要回答的问题**：能丢多少数据而不造成严重后果；要恢复到什么粒度，是整个实例、一个库、一张表，还是某条语句之前；多久必须恢复，期间哪些功能可以降级；有没有法律法规要求。答案连同备份策略、恢复步骤写成文档。
 - **不能只有一个人会恢复**：备份是日常任务，恢复往往发生在危急时刻，负责的人那时可能不在。
 
@@ -151,7 +151,7 @@
 |**全局读锁**（FTWRL）|`flush tables with read lock` 让整个实例只读，导完再解锁|在主库上做，备份期间业务写不进去；在备库上做，备库停止应用 binlog，主备延迟|库里有 MyISAM 这类不支持事务的表|
 |**`--single-transaction`**|导出前执行 `START TRANSACTION WITH CONSISTENT SNAPSHOT`，整个导出读同一个一致性视图|一个很长的事务；期间不能有 DDL|全部是 InnoDB 表|
 
-一致性视图就是 MVCC 的读视图：视图建立之后别的事务再提交的修改，对它都不可见，见《MySQL事务》。FTWRL 是全局锁，加上之后增删改、DDL 和更新类事务的提交都会被挡住，见《MySQL锁详解》。另外要注意，加 `--source-data=2` 记录 binlog 位点时，mysqldump 开头仍会短暂执行一次 FTWRL，让快照和位点对齐，所以准确的说法是“不长期阻塞写入”，而不是“完全无锁”。
+一致性视图就是 MVCC 的读视图：视图建立之后别的事务再提交的修改，对它都不可见，见[《MySQL事务》](4%20MySQL事务)。FTWRL 是全局锁，加上之后增删改、DDL 和更新类事务的提交都会被挡住，见[《MySQL锁详解》](5%20MySQL锁详解)。另外要注意，加 `--source-data=2` 记录 binlog 位点时，mysqldump 开头仍会短暂执行一次 FTWRL，让快照和位点对齐，所以准确的说法是“不长期阻塞写入”，而不是“完全无锁”。
 
 mysqldump 对每张表发出的关键语句如下：
 
@@ -433,7 +433,7 @@ mysqlbinlog --start-position=429 binlog.000121 binlog.000122 \
 
 **InnoDB 启动时会自动做崩溃恢复，断电后正常启动、耐心等待即可；真正的数据损坏多半来自硬件谎报写盘成功，这时优先从备份恢复，`innodb_force_recovery` 只用来把还能读的数据导出来。**
 
-崩溃恢复的过程见《MySQL日志》。恢复期间错误日志会打印扫描到的 LSN 和进度，心急杀掉进程再重启只会让恢复更久。损坏通常不是 InnoDB 自己造成的：InnoDB 依赖 `fsync()` 保证数据真正落到介质上，而在没有电池保护的 RAID 卡上开启写回缓存、或者打开硬盘自带的写缓存时，控制器会在数据只进了缓存时就“谎报”写盘完成，断电后页就坏了（硬件配置见 7.6）。
+崩溃恢复的过程见[《MySQL日志》](2%20MySQL日志)。恢复期间错误日志会打印扫描到的 LSN 和进度，心急杀掉进程再重启只会让恢复更久。损坏通常不是 InnoDB 自己造成的：InnoDB 依赖 `fsync()` 保证数据真正落到介质上，而在没有电池保护的 RAID 卡上开启写回缓存、或者打开硬盘自带的写缓存时，控制器会在数据只进了缓存时就“谎报”写盘完成，断电后页就坏了（硬件配置见 7.6）。
 
 |损坏的部位|后果|处理|
 |---|---|---|
@@ -569,7 +569,7 @@ change master to master_delay = 3600;   -- 备库 C 始终比主库晚 1 小时
 
 **复制一张表有三种办法：mysqldump 导出 INSERT、`select ... into outfile` 加 `load data`、可传输表空间直接拷文件；前两种是逻辑方式，能过滤、能跨引擎，最后一种最快但只能整表拷。要持续同步到 Elasticsearch，就用 binlog 做增量。**
 
-例子：把 `shop.orders` 里 2025 年以前的订单复制到归档库的同结构表 `shop_archive.orders`。如果扫描的行数和加锁范围都能接受，直接 `insert into ... select` 最简单；但它会给源表扫描到的行加锁（见《MySQL锁详解》），不想动源表的锁，就先导出到文件再写回。
+例子：把 `shop.orders` 里 2025 年以前的订单复制到归档库的同结构表 `shop_archive.orders`。如果扫描的行数和加锁范围都能接受，直接 `insert into ... select` 最简单；但它会给源表扫描到的行加锁（见[《MySQL锁详解》](5%20MySQL锁详解)），不想动源表的锁，就先导出到文件再写回。
 
 ### 3.1 mysqldump 导出 INSERT
 
@@ -716,7 +716,7 @@ select trx_mysql_thread_id, trx_started from information_schema.innodb_trx;
 |---|---|---|---|
 |**索引没设计好**|库已经被打挂时直接 `alter table` 加索引（Online DDL）；一主一备时，先在备库 B 上 `set sql_log_bin = off` 再加索引，主备切换后，在新备库上同样操作|`sql_log_bin = off` 让 binlog 里没有这条 DDL，以后用 binlog 做恢复时这个索引不会出现|`orders` 按 `status, created_at` 查询却没有对应的索引|
 |**SQL 没写好**|用 query_rewrite 插件把语句改写掉|改写规则对所有同模板的语句生效，规则写错就是全局事故|`where id + 1 = ?` 用不上索引，改写成 `where id = ? - 1`|
-|**选错索引**|给语句加 `force index`，或者用查询重写给原语句加上|治标；为什么选错见《MySQL索引》|优化器在 `user_id` 和 `created_at` 两个索引之间选错|
+|**选错索引**|给语句加 `force index`，或者用查询重写给原语句加上|治标；为什么选错见[《MySQL索引》](3%20MySQL索引)|优化器在 `user_id` 和 `created_at` 两个索引之间选错|
 
 查询重写插件的用法：
 
@@ -726,7 +726,7 @@ values ("select * from orders where id + 1 = ?", "select * from orders where id 
 call query_rewrite.flush_rewrite_rules();
 ```
 
-上线前就能把前两种挡住：测试环境打开慢查询日志并设 `long_query_time = 0`，让每条语句都被记录；插入模拟线上规模的数据跑一遍回归；逐类检查慢查询日志里的 `Rows_examined` 是否符合预期。新项目或改了表结构，就全量回归，用 pt-query-digest 这类工具检查所有语句。慢查询日志和 EXPLAIN 的用法见《MySQL查询优化》。
+上线前就能把前两种挡住：测试环境打开慢查询日志并设 `long_query_time = 0`，让每条语句都被记录；插入模拟线上规模的数据跑一遍回归；逐类检查慢查询日志里的 `Rows_examined` 是否符合预期。新项目或改了表结构，就全量回归，用 pt-query-digest 这类工具检查所有语句。慢查询日志和 EXPLAIN 的用法见[《MySQL查询优化》](6%20MySQL查询优化)。
 
 ### 4.4 QPS 突增
 
@@ -855,7 +855,7 @@ Percona 分析 2009 年客户的宕机事件：运行环境类约占 35%，其�
 
 客户端接收结果有两种方式：默认的 `mysql_store_result` 把结果全部收进本地内存；`mysql_use_result`（`--quick`，JDBC 的流式读取 `fetchSize` 也对应它）读一行处理一行。返回结果不多的线上业务用前者；结果很大、客户端内存放不下时才用后者，但这时客户端处理慢就会堵住服务端。看到很多线程处于 `Sending to client`，先让业务优化查询、评估返回这么多数据是否合理；要快速减少这类线程，可以调大 `net_buffer_length`，没发完的数据都缓存在 `net_buffer` 里，对执行器来说就算“写出去了”。`net_buffer_length` 的上限是 1MB，能设到 1GB 的是 `max_allowed_packet`。
 
-**大查询真正的风险是长事务。** 客户端收得慢，语句就迟迟结束不了：前面如果有更新，行锁一直占着，别的更新被堵住；即使只是读，也会让 undo 无法清理、回滚段膨胀（长事务的危害见《MySQL事务》）。一个真实的例子：mysqldump 把备份写到客户端磁盘，磁盘写满了，服务端一直停在 `Sending to client`，而业务更新频繁，undo 表空间不断膨胀，最后服务端磁盘也不够用，数据库被堵住。所以同一个事务里更新完要尽快提交，不要夹带返回大量数据的查询。
+**大查询真正的风险是长事务。** 客户端收得慢，语句就迟迟结束不了：前面如果有更新，行锁一直占着，别的更新被堵住；即使只是读，也会让 undo 无法清理、回滚段膨胀（长事务的危害见[《MySQL事务》](4%20MySQL事务)）。一个真实的例子：mysqldump 把备份写到客户端磁盘，磁盘写满了，服务端一直停在 `Sending to client`，而业务更新频繁，undo 表空间不断膨胀，最后服务端磁盘也不够用，数据库被堵住。所以同一个事务里更新完要尽快提交，不要夹带返回大量数据的查询。
 
 真要读大量数据，就分批取，每批记下最大的主键：
 
@@ -864,7 +864,7 @@ select * from orders where id > 0 order by id limit 10000;       -- 记下这批
 select * from orders where id > 10233 order by id limit 10000;   -- 下一批
 ```
 
-大查询对 InnoDB 内存的影响也有限：Buffer Pool 用分 young、old 两段的 LRU，全表扫描读进来的冷页只在 old 段停留、很快被淘汰，不会把热数据冲掉，机制见《MySQL体系结构》。但扫描仍然要读盘，高峰期不要在主库上做全表扫描。
+大查询对 InnoDB 内存的影响也有限：Buffer Pool 用分 young、old 两段的 LRU，全表扫描读进来的冷页只在 old 段停留、很快被淘汰，不会把热数据冲掉，机制见[《MySQL体系结构》](1%20MySQL体系结构)。但扫描仍然要读盘，高峰期不要在主库上做全表扫描。
 
 ## 6 权限管理
 
@@ -1007,7 +1007,7 @@ T1 之后如果不 flush，还会出现一些诡异的现象：
 |---|---|---|---|
 |**redo 总大小**（`innodb_log_file_size` × `innodb_log_files_in_group`）|redo 能攒多少还没写进数据文件的修改|太小则检查点频繁，写入被迫等刷脏；太大则崩溃恢复要做的工作多。经验是能装下服务器约一小时的写入量|`Innodb_os_log_written` 峰值每秒 100KB，256MB 能存 2560 秒的记录|
 |`innodb_log_buffer_size`|redo 先写进的内存缓冲|缓冲满、事务提交、每隔一秒三者先到者触发写日志文件；大事务、大 BLOB 多时调大|日志条目很紧凑，几 MB 通常够用|
-|`innodb_flush_log_at_trx_commit`、`sync_binlog`|事务提交时 redo、binlog 刷不刷盘|要不丢数据就都设 1，即“双 1”；各取值会丢多少见《MySQL日志》|设 1 时每秒能提交的事务数受磁盘限制，机械盘只有一两百次，要靠 RAID 卡的写缓存|
+|`innodb_flush_log_at_trx_commit`、`sync_binlog`|事务提交时 redo、binlog 刷不刷盘|要不丢数据就都设 1，即“双 1”；各取值会丢多少见[《MySQL日志》](2%20MySQL日志)|设 1 时每秒能提交的事务数受磁盘限制，机械盘只有一两百次，要靠 RAID 卡的写缓存|
 |`innodb_flush_method`|数据文件怎么写盘|类 UNIX 上、RAID 卡有电池保护的写缓存时用 `O_DIRECT`，绕过操作系统缓存，避免缓冲池和操作系统各缓存一份|没有带电池的写缓存时用 `O_DIRECT`，性能会严重下降|
 |`innodb_io_capacity`|InnoDB 认为磁盘每秒能做多少次 IO，决定后台刷脏的节奏|设成磁盘实际的 IOPS|InnoDB 过去在代码里写死成每秒 100 次 IO 的单块机械盘；PCI-E SSD 上有时要设到上万|
 |`innodb_read_io_threads`、`innodb_write_io_threads`|后台读、写 IO 线程数|默认对多数服务器够用；磁盘多、并发高、线程跟不上时调大|可简单设为提供 IO 能力的磁盘数|

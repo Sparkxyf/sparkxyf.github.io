@@ -178,7 +178,7 @@ HGET  user:1001 name                               -- 主线命令，返回 "Tom
 
 **为什么索引用哈希表？** 索引怎么选取决于数据放在哪。数据在磁盘上时要尽量少读盘、还要支持范围查询，所以 MySQL 用 B+ 树，RocksDB 用跳表加 LSM 树；Redis 的数据全在内存里，没有磁盘 IO 要省，键值访问又以按 key 点查为主，O(1) 的哈希表最合适。范围查询交给值这一层的有序结构（ZSet）去做。
 
-在这四个模块之外，Redis 还多了丰富的值类型（第 2、3 章）、过期与淘汰、持久化（见《Redis持久化与内存管理》）、主从复制和集群（见《Redis高可用与集群》）。它常被拿来和 Memcached 比较：
+在这四个模块之外，Redis 还多了丰富的值类型（第 2、3 章）、过期与淘汰、持久化（见[《Redis持久化与内存管理》](2%20Redis持久化与内存管理)）、主从复制和集群（见[《Redis高可用与集群》](3%20Redis高可用与集群)）。它常被拿来和 Memcached 比较：
 
 |对比项|Redis|Memcached|例子|
 |---|---|---|---|
@@ -252,7 +252,7 @@ dictEntry 有三个 8 字节字段：`key`、`v`、`next`，共 24 字节，jema
 |**refcount**|4 字节|引用计数，降到 0 时释放；共享对象的计数固定为最大值，永不释放|`OBJECT REFCOUNT`|
 |**ptr**|8 字节|指向底层数据；int 编码时直接存整数本身|`counter:1001` 的 100 就存在 ptr 里|
 
-0 到 9999 这一万个整数在启动时就建好了共享对象（`OBJ_SHARED_INTEGERS 10000`），`SET counter:1001 100` 时 value 直接指向共享的 100，不再分配内存。设了 `maxmemory` 且淘汰策略是 LRU 或 LFU 时不用共享整数，因为每个对象要记自己的 lru。lru 字段怎么参与淘汰见《Redis持久化与内存管理》。
+0 到 9999 这一万个整数在启动时就建好了共享对象（`OBJ_SHARED_INTEGERS 10000`），`SET counter:1001 100` 时 value 直接指向共享的 100，不再分配内存。设了 `maxmemory` 且淘汰策略是 LRU 或 LFU 时不用共享整数，因为每个对象要记自己的 lru。lru 字段怎么参与淘汰见[《Redis持久化与内存管理》](2%20Redis持久化与内存管理)。
 
 **为什么要把类型和编码分开？** 命令只认类型，编码对客户端透明。以 `HGET` 为例，取值的逻辑大致是：
 
@@ -332,7 +332,7 @@ String 类型在 SDS 之上再分三种编码：
 
 **为什么是 44 字节？** embstr 想把对象头和字符串塞进 jemalloc 的一个 64 字节档：64 减去 redisObject 的 16 字节、sdshdr8 头的 3 字节、结尾 `\0` 的 1 字节，正好剩 44。3.0 的 SDS 头是 8 字节，同样的算法得到 39，所以老资料写 39 字节。embstr 一次分配、一次释放，数据和对象头在同一个缓存行附近，比 raw 少一次内存分配和一次指针跳转。它是只读的，`APPEND`、`SETRANGE` 这类修改会先把它转成 raw，转了就不再变回。
 
-jemalloc 并不严格按 2 的幂分配，而是按一组固定的档位（8、16、32、48、64、80……字节）向上取整，24 字节的 dictEntry 落在 32 字节档，40 字节的请求落在 48 字节档。小对象的元数据开销和省内存的写法见《Redis持久化与内存管理》。
+jemalloc 并不严格按 2 的幂分配，而是按一组固定的档位（8、16、32、48、64、80……字节）向上取整，24 字节的 dictEntry 落在 32 字节档，40 字节的请求落在 48 字节档。小对象的元数据开销和省内存的写法见[《Redis持久化与内存管理》](2%20Redis持久化与内存管理)。
 
 ### 2.2 dict 与渐进式 rehash
 
@@ -359,7 +359,7 @@ jemalloc 并不严格按 2 的幂分配，而是按一组固定的档位（8、1
 |**有 RDB 或 AOF 重写子进程**|负载因子 ≥ 4 才扩（7.4 以前是大于 5）|元素数 ≤ 桶数的 1/32（7.4 起）|`BGSAVE` 期间批量写入，表会先变得很挤|
 |**在子进程里**|禁止|禁止|子进程只读内存，不改表|
 
-新表的大小是能装下“元素数加 1”的最小 2 的幂，从负载因子 1 扩容时就是翻倍；初始大小是 4。有子进程时推迟扩容，是为了少改内存页、减少写时复制（fork 和写时复制见《Redis持久化与内存管理》）；但已经开始的 rehash 会继续，表挤到强制倍数时也照样扩。7.4 以前缩容由 serverCron 检查，使用率低于 10% 才缩；7.4 把缩容挪进 dict 自己，阈值改成上表的 1/8。
+新表的大小是能装下“元素数加 1”的最小 2 的幂，从负载因子 1 扩容时就是翻倍；初始大小是 4。有子进程时推迟扩容，是为了少改内存页、减少写时复制（fork 和写时复制见[《Redis持久化与内存管理》](2%20Redis持久化与内存管理)）；但已经开始的 rehash 会继续，表挤到强制倍数时也照样扩。7.4 以前缩容由 serverCron 检查，使用率低于 10% 才缩；7.4 把缩容挪进 dict 自己，阈值改成上表的 1/8。
 
 <svg style="max-width:100%;height:auto" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 488" width="900" height="488" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
   <title>渐进式 rehash：从 4 个桶扩到 8 个桶</title>
@@ -758,7 +758,7 @@ rax 的节点头只有 4 字节：`iskey`、`isnull`、`iscompr` 三个标志位
 |**二值状态统计**|签到、是否活跃、是否已读|Bitmap|`SETBIT`、`BITCOUNT`、`BITOP`|ID 稀疏时浪费内存|一亿用户一天约 12MB|
 |**基数统计**|UV、去重计数|HyperLogLog|`PFADD`、`PFCOUNT`、`PFMERGE`|0.81% 误差，不能列出元素|每个页面每天一个 HyperLogLog|
 
-在从库上做集合运算要用不带 `STORE` 的版本，因为从库默认只读（`replica-read-only yes`）；Cluster 里参与运算的 key 要在同一个槽，否则报 `CROSSSLOT` 错误（槽和 hash tag 见《Redis高可用与集群》）。
+在从库上做集合运算要用不带 `STORE` 的版本，因为从库默认只读（`replica-read-only yes`）；Cluster 里参与运算的 key 要在同一个槽，否则报 `CROSSSLOT` 错误（槽和 hash tag 见[《Redis高可用与集群》](3%20Redis高可用与集群)）。
 
 **为什么评论分页不用 List？** List 按位置分页：第一页取 `LRANGE comments 0 9`，用户翻到第二页前来了 3 条新评论，第二页 `LRANGE comments 10 19` 会把第一页末尾的 3 条再显示一遍。ZSet 用发表时间作分数，下一页从“上一页最后一条的时间”往后取，新评论插在前面也不影响。
 
@@ -782,7 +782,7 @@ rax 的节点头只有 4 字节：`iskey`、`isnull`、`iscompr` 三个标志位
 |**Hash + ZSet**|`HSET ts:temp:d1 1765500000000 25.3`；`ZADD tsz:temp:d1 1765500000000 1765500000000:25.3`|`HGET` O(1)|`ZRANGE ... BYSCORE` O(log N + M)|要把数据读回客户端算，数据量大时网络开销大|
 |**时间序列类型**|`TS.ADD ts:temp:d1 * 25.3`|`TS.GET` 取最新值|`TS.RANGE ts:temp:d1 - +`|`TS.RANGE ... AGGREGATION avg 60000` 在服务端按分钟求平均|
 
-Hash 和 ZSet 要用两个不同的 key，同一个 key 只能有一种类型，否则报 `WRONGTYPE`。ZSet 的成员不能重复，两个时刻的读数相同时，只存值会互相覆盖，所以成员里要带上时间戳。两份要一起写成功，通常用 `MULTI`、`EXEC` 包起来（事务见《Redis缓存实践与性能优化》）。
+Hash 和 ZSet 要用两个不同的 key，同一个 key 只能有一种类型，否则报 `WRONGTYPE`。ZSet 的成员不能重复，两个时刻的读数相同时，只存值会互相覆盖，所以成员里要带上时间戳。两份要一起写成功，通常用 `MULTI`、`EXEC` 包起来（事务见[《Redis缓存实践与性能优化》](4%20Redis缓存实践与性能优化)）。
 
 时间序列类型原来是 RedisTimeSeries 模块，8.0 起并入发行版：`TS.CREATE` 时可以设保留期（`RETENTION`）和标签（`LABELS`），`TS.MRANGE ... FILTER` 按标签同时查多条序列，`TS.CREATERULE` 把原始数据自动降采样到另一条序列。时间戳单位是毫秒，`*` 表示用服务器当前时间。
 
@@ -811,7 +811,7 @@ XAUTOCLAIM stream:events g-search c2 60000 0             -- 把空闲超过 60 �
 
 `XACK` 只是把消息移出消费组的 PEL，消息本身还在 Stream 里，要靠 `MAXLEN`、`XTRIM` 或 `XDEL` 删除。`XCLAIM` 是 5.0 随 Stream 一起有的，`XAUTOCLAIM` 是 6.2 加的。8.x 继续补：8.2 加了 `XACKDEL`（确认并删除）和 `XDELEX`，8.4 的 `XREADGROUP` 可以用 `CLAIM` 选项顺带领走超时未确认的消息，8.8 加了 `XNACK`，让消费者主动退回处理不了的消息。
 
-**Pub/Sub**（发布订阅）是另一套机制：`SUBSCRIBE channel` 订阅，`PUBLISH channel msg` 发布，`PSUBSCRIBE news.*` 按模式订阅，`PUBSUB CHANNELS`、`PUBSUB NUMSUB` 查看频道和订阅数。消息发出时在线的订阅者才收得到，不落盘、不重发；订阅者消费太慢，输出缓冲区超过 `client-output-buffer-limit pubsub 32mb 8mb 60`（超过 32MB，或持续 60 秒超过 8MB）就会被断开，堆积的消息全部丢掉。RESP2 下，进入订阅状态的连接只能再执行订阅、退订类命令和 `PING`、`RESET`、`QUIT`；RESP3 下同一个连接可以照常执行其他命令。7.0 加了分片 Pub/Sub（`SSUBSCRIBE`、`SPUBLISH`），Cluster 里消息只在频道所在的分片内传播，不再广播到全部节点。哨兵之间、哨兵和客户端之间就靠 Pub/Sub 互相发现和通知（见《Redis高可用与集群》），3.6 的键空间通知也建在它上面。
+**Pub/Sub**（发布订阅）是另一套机制：`SUBSCRIBE channel` 订阅，`PUBLISH channel msg` 发布，`PSUBSCRIBE news.*` 按模式订阅，`PUBSUB CHANNELS`、`PUBSUB NUMSUB` 查看频道和订阅数。消息发出时在线的订阅者才收得到，不落盘、不重发；订阅者消费太慢，输出缓冲区超过 `client-output-buffer-limit pubsub 32mb 8mb 60`（超过 32MB，或持续 60 秒超过 8MB）就会被断开，堆积的消息全部丢掉。RESP2 下，进入订阅状态的连接只能再执行订阅、退订类命令和 `PING`、`RESET`、`QUIT`；RESP3 下同一个连接可以照常执行其他命令。7.0 加了分片 Pub/Sub（`SSUBSCRIBE`、`SPUBLISH`），Cluster 里消息只在频道所在的分片内传播，不再广播到全部节点。哨兵之间、哨兵和客户端之间就靠 Pub/Sub 互相发现和通知（见[《Redis高可用与集群》](3%20Redis高可用与集群)），3.6 的键空间通知也建在它上面。
 
 |对比项|List|Stream|Pub/Sub|Kafka 这类消息队列|
 |---|---|---|---|---|
@@ -822,7 +822,7 @@ XAUTOCLAIM stream:events g-search c2 60000 0             -- 把空闲超过 60 �
 |**积压能力**|受内存限制|受内存限制|无积压，慢消费者被断开|受磁盘限制，可积压很久|
 |**例子**|简单的任务队列|量不大、能接受极少量丢失的业务事件|实时通知、配置变更广播|支付、账务这类不能丢的核心消息|
 
-Stream 的消息仍然只在内存里，AOF 按秒刷盘时宕机可能丢最近一秒的消息，主从切换时异步复制也可能丢一段（见《Redis持久化与内存管理》《Redis高可用与集群》）。业务量不大、已经有 Redis、能接受极少量丢失时用 Stream 很合适；消息绝对不能丢、要长时间积压或要回溯消费时，用专业的消息队列。
+Stream 的消息仍然只在内存里，AOF 按秒刷盘时宕机可能丢最近一秒的消息，主从切换时异步复制也可能丢一段（见[《Redis持久化与内存管理》](2%20Redis持久化与内存管理)[《Redis高可用与集群》](3%20Redis高可用与集群)）。业务量不大、已经有 Redis、能接受极少量丢失时用 Stream 很合适；消息绝对不能丢、要长时间积压或要回溯消费时，用专业的消息队列。
 
 ### 3.6 延时任务
 
@@ -843,7 +843,7 @@ ZREM delay:queue task:88                            -- 返回 1 才算抢到，�
 |问题|原因|后果|
 |---|---|---|
 |**默认关闭**|`notify-keyspace-events ""`，要配置 `Ex` 才会发过期事件|忘了开就什么都收不到|
-|**触发时间不准**|过期事件在 key 真正被删除时才发，而过期 key 靠访问时的惰性删除和定期抽查删除（见《Redis持久化与内存管理》）|key 多时可能晚很久才触发|
+|**触发时间不准**|过期事件在 key 真正被删除时才发，而过期 key 靠访问时的惰性删除和定期抽查删除（见[《Redis持久化与内存管理》](2%20Redis持久化与内存管理)）|key 多时可能晚很久才触发|
 |**消息会丢**|事件通过 Pub/Sub 发出，订阅者不在线就收不到；每个订阅者都会收到同一个事件|服务重启期间到期的任务全部丢失；部署多个实例时同一个任务被执行多次|
 
 ZSet 方案本身的可靠性风险在“取出后、执行完之前”：`ZREM` 成功后消费者宕机，任务就丢了。要求高时，取出时把任务移到一个“处理中”的 ZSet（分数是超时时间），执行完再删，另起一个检查任务把超时未完成的放回去；或者直接用 Stream 消费组的 PEL 管理处理中的任务。Redis 本身的数据也可能在宕机、主从切换时丢一小段，预约超时自动取消这类不能错的任务，最好再有数据库里的状态兜底，或者用消息队列的延时消息。
@@ -895,7 +895,7 @@ bio_lazy_free 线程：
           加锁 → 链表空就等条件变量 → 取出任务 → 解锁 → free_fn(obj) → 回到开头
 ```
 
-6.0 以前创建任务的接口是统一的 `bioCreateBackgroundJob`，6.2 拆成 `bioCreateCloseJob`、`bioCreateFsyncJob`、`bioCreateLazyFreeJob` 三个。`everysec` 时交给后台线程的只有 fsync，把 AOF 缓冲区 `write` 进内核仍在主线程做。7.2 新增“关闭 AOF 文件”任务（`BIO_CLOSE_AOF`），和 fsync 共用 bio_aof 线程，线程数仍是 3 个。8.0 起后台任务完成后还可以请求主线程执行回调（`BIO_COMP_RQ_*`）。lazy free 的配置项和适用场景见《Redis持久化与内存管理》。
+6.0 以前创建任务的接口是统一的 `bioCreateBackgroundJob`，6.2 拆成 `bioCreateCloseJob`、`bioCreateFsyncJob`、`bioCreateLazyFreeJob` 三个。`everysec` 时交给后台线程的只有 fsync，把 AOF 缓冲区 `write` 进内核仍在主线程做。7.2 新增“关闭 AOF 文件”任务（`BIO_CLOSE_AOF`），和 fsync 共用 bio_aof 线程，线程数仍是 3 个。8.0 起后台任务完成后还可以请求主线程执行回调（`BIO_COMP_RQ_*`）。lazy free 的配置项和适用场景见[《Redis持久化与内存管理》](2%20Redis持久化与内存管理)。
 
 ### 4.2 为什么单线程反而快
 
@@ -911,7 +911,7 @@ bio_lazy_free 线程：
 
 **为什么不让多个线程一起执行命令？** 多个线程同时改数据就要加锁：对同一个 List，一个线程 `LPUSH`、另一个 `LPOP`，长度和指针都要保护。锁粒度粗，线程实际上在排队，等于单线程还多了锁的开销；锁粒度细，每种数据结构都要精心设计，代码复杂、容易出错。CPU 又很少是 Redis 的瓶颈，与其让一个实例用多核，不如在一台机器上跑多个实例，或用 Cluster 横向扩展。
 
-单线程的代价是：`KEYS *`、对大集合执行 `HGETALL`、`DEL` 一个几百万元素的大 key、复杂度高的 Lua 脚本，执行期间其他所有命令都在等。慢命令怎么查、大 key 怎么处理见《Redis缓存实践与性能优化》。
+单线程的代价是：`KEYS *`、对大集合执行 `HGETALL`、`DEL` 一个几百万元素的大 key、复杂度高的 Lua 脚本，执行期间其他所有命令都在等。慢命令怎么查、大 key 怎么处理见[《Redis缓存实践与性能优化》](4%20Redis缓存实践与性能优化)。
 
 ### 4.3 select、poll、epoll 与 Reactor
 
@@ -1076,7 +1076,7 @@ serverCron 里的任务各有自己的频率，用 `run_with_period(毫秒)` 控
 |**5 写回复**|`addReply`|先写进 client 自带的回复缓冲区 `buf`，放不下再挂到 `reply` 链表；把 client 放进待写队列 `clients_pending_write`|`$3\r\nTom\r\n` 进入输出缓冲区|
 |**6 发送**|`beforeSleep` → `handleClientsWithPendingWrites` → `writeToClient`|进入下一次 `epoll_wait` 前，直接把待写队列里的回复 write 到 socket；一次写不完才注册写事件，由 `sendReplyToClient` 接着写|客户端收到 `"Tom"`|
 
-**为什么回复不是执行完立刻发？** 第 6 步把一轮里所有客户端的回复攒到 `beforeSleep` 集中写，大多数回复一次 write 就能写完，省掉“注册写事件、等下一轮 epoll 通知、再写”的往返；`appendfsync always` 时也正好在这里先刷 AOF、再发回复。输出缓冲区的上限和超限后断开连接的规则见《Redis持久化与内存管理》。
+**为什么回复不是执行完立刻发？** 第 6 步把一轮里所有客户端的回复攒到 `beforeSleep` 集中写，大多数回复一次 write 就能写完，省掉“注册写事件、等下一轮 epoll 通知、再写”的往返；`appendfsync always` 时也正好在这里先刷 AOF、再发回复。输出缓冲区的上限和超限后断开连接的规则见[《Redis持久化与内存管理》](2%20Redis持久化与内存管理)。
 
 **RESP**（REdis Serialization Protocol）用第一个字节标明类型，以 `\r\n` 结尾。RESP2 有五种类型：
 
@@ -1097,9 +1097,9 @@ $9\r\nuser:1001\r\n
 $4\r\nname\r\n
 ```
 
-批量字符串先给长度再给内容，服务端不用逐字节找分隔符，也不用处理转义，解析几乎就是按长度切分。协议是可读文本，用 `telnet` 或 `nc` 连上 6379 直接敲 `PING` 也能用，这种按空格分隔的写法就是 inline 格式（一行最长 64KB）。Cluster 的重定向 `-MOVED`、`-ASK` 也是错误回复（见《Redis高可用与集群》）。
+批量字符串先给长度再给内容，服务端不用逐字节找分隔符，也不用处理转义，解析几乎就是按长度切分。协议是可读文本，用 `telnet` 或 `nc` 连上 6379 直接敲 `PING` 也能用，这种按空格分隔的写法就是 inline 格式（一行最长 64KB）。Cluster 的重定向 `-MOVED`、`-ASK` 也是错误回复（见[《Redis高可用与集群》](3%20Redis高可用与集群)）。
 
-**RESP3** 在 6.0 引入，补上 RESP2 表达不了的语义：空值 `_`、布尔 `#`、双精度浮点 `,`、大整数 `(`、批量错误 `!`、带格式的文本 `=`、映射 `%`、集合 `~`、属性 `|`，以及服务端主动推送 `>`。例如 `HGETALL` 在 RESP3 下直接返回映射，客户端不必自己把数组两两配对。6.0 起每个连接默认仍是 RESP2，客户端发 `HELLO 3` 才切到 RESP3，老客户端不受影响。推送类型让服务端可以在普通回复之外主动发消息，6.0 的客户端缓存（client-side caching）就靠它推送失效通知，见《Redis缓存实践与性能优化》。AOF 文件一直用 RESP2 的数组格式记录命令，不随连接的协议版本变化。
+**RESP3** 在 6.0 引入，补上 RESP2 表达不了的语义：空值 `_`、布尔 `#`、双精度浮点 `,`、大整数 `(`、批量错误 `!`、带格式的文本 `=`、映射 `%`、集合 `~`、属性 `|`，以及服务端主动推送 `>`。例如 `HGETALL` 在 RESP3 下直接返回映射，客户端不必自己把数组两两配对。6.0 起每个连接默认仍是 RESP2，客户端发 `HELLO 3` 才切到 RESP3，老客户端不受影响。推送类型让服务端可以在普通回复之外主动发消息，6.0 的客户端缓存（client-side caching）就靠它推送失效通知，见[《Redis缓存实践与性能优化》](4%20Redis缓存实践与性能优化)。AOF 文件一直用 RESP2 的数组格式记录命令，不随连接的协议版本变化。
 
 ### 4.6 IO 多线程：6.0 到 8.x
 

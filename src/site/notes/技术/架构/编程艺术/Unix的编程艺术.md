@@ -2,101 +2,176 @@
 {"dg-publish":true,"permalink":"/技术/架构/编程艺术/Unix的编程艺术/","tags":["unix哲学思想","编程艺术"],"dgShowToc":true,"dg-note-properties":{"tags":["unix哲学思想","编程艺术"]}}
 ---
 
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 432" width="900" height="432" style="max-width:100%;height:auto" font-family="PingFang SC, Microsoft YaHei, sans-serif">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker></defs>
+<rect width="900" height="432" fill="#ffffff"/>
+<text x="450" y="42" font-size="19" font-weight="bold" text-anchor="middle" fill="#0f172a">Unix 的编程艺术</text>
+<rect x="24" y="64" width="852" height="92" rx="12" fill="#e0f2fe" fill-opacity="0.45" stroke="#0369a1" stroke-opacity="0.5"/>
+<text x="72" y="115.0" font-size="14" font-weight="bold" text-anchor="middle" fill="#0369a1">哲学</text>
+<rect x="120.0" y="74" width="756.0" height="72" rx="8" fill="#ffffff" stroke="#0369a1" stroke-width="1.4"/>
+<text x="132.0" y="100" font-size="15" font-weight="bold" fill="#0f172a">1 十七条规则</text>
+<text x="132.0" y="124" font-size="13" fill="#334155">用简单的部件和干净的接口控制复杂度</text>
+<line x1="450" y1="160" x2="450" y2="184" stroke="#475569" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="24" y="190" width="852" height="92" rx="12" fill="#dcfce7" fill-opacity="0.45" stroke="#15803d" stroke-opacity="0.5"/>
+<text x="72" y="241.0" font-size="14" font-weight="bold" text-anchor="middle" fill="#15803d">设计原则</text>
+<rect x="120.0" y="200" width="363.0" height="72" rx="8" fill="#ffffff" stroke="#15803d" stroke-width="1.4"/>
+<text x="132.0" y="226" font-size="15" font-weight="bold" fill="#0f172a">2 机制与策略</text>
+<text x="132.0" y="250" font-size="13" fill="#334155">软件给机制，策略交给上层，并提供默认策略</text>
+<rect x="513.0" y="200" width="363.0" height="72" rx="8" fill="#ffffff" stroke="#15803d" stroke-width="1.4"/>
+<text x="525.0" y="226" font-size="15" font-weight="bold" fill="#0f172a">3 简洁与单一事实来源</text>
+<text x="525.0" y="250" font-size="13" fill="#334155">简单到明显没有缺陷，每条知识只定义一次</text>
+<line x1="484.0" y1="236.0" x2="511.0" y2="236.0" stroke="#475569" stroke-width="1.6" marker-end="url(#arr)"/>
+<line x1="450" y1="286" x2="450" y2="310" stroke="#475569" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="24" y="316" width="852" height="92" rx="12" fill="#fef3c7" fill-opacity="0.45" stroke="#b45309" stroke-opacity="0.5"/>
+<text x="72" y="367.0" font-size="14" font-weight="bold" text-anchor="middle" fill="#b45309">系统结构</text>
+<rect x="120.0" y="326" width="363.0" height="72" rx="8" fill="#ffffff" stroke="#b45309" stroke-width="1.4"/>
+<text x="132.0" y="352" font-size="15" font-weight="bold" fill="#0f172a">4 边界与记录</text>
+<text x="132.0" y="376" font-size="13" fill="#334155">四种安全边界；记录操作和状态</text>
+<rect x="513.0" y="326" width="363.0" height="72" rx="8" fill="#ffffff" stroke="#b45309" stroke-width="1.4"/>
+<text x="525.0" y="352" font-size="15" font-weight="bold" fill="#0f172a">5 软件的分层</text>
+<text x="525.0" y="376" font-size="13" fill="#334155">自上而下和自下而上在中间相遇，胶水层要薄</text>
+<line x1="484.0" y1="362.0" x2="511.0" y2="362.0" stroke="#475569" stroke-width="1.6" marker-end="url(#arr)"/>
+</svg>
 
-> 不懂Unix的人注定最终还要重复发明一个蹩脚的Unix。
 
-AI4SE之下，越来越感受到编程艺术和哲学思想的重要性。所以，再次重新读了unix的编程艺术。
-## 基本哲学思想Basics of the Unix Philosophy
-- Rule of Modularity: Write simple parts connected by clean interfaces.模块原则：编写由干净的接口连接的简单部件。
-  ==没有银弹，将大多数问题控制在局部。==
-- Rule of Clarity: Clarity is better than cleverness.清晰原则：清晰胜过聪明。
-  维护代码重要的是理解。
-- Rule of Composition: Design programs to be connected with other programs.
-  组成原则：设计与其他程序连接的程序。
-  ==微服务调用，请降低相关依赖。==
-- Rule of Separation: Separate policy from mechanism; separate interfaces from engines.
-  将策略与机制分开：将接口与引擎分开。
-  ==接口为机制，策略为引擎。前端为策略，后端为机制。==
-- Rule of Simplicity: Design for simplicity; add complexity only where you must.
-  简单原则：为简单而设计，不到必要的时候不要增加复杂度
-  ==模块化是简单的方式之一。==
-- Rule of Parsimony: Write a big program only when it is clear by demonstration that nothing else will do.
-  节俭原则：只要在必要的时候才写大型程序，通常小程序已经足够了
-- Rule of Transparency: Design for visibility to make inspection and debugging easier.
-  透明原则：为可见性设计，使检查和调试更容易。
-- Rule of Robustness: Robustness is the child of transparency and simplicity.
-  稳健原则：这是简单和透明的副产物
-  ==程序的鲁棒性，来自于简单和透明。==
-- Rule of Representation: Fold knowledge into data, so program logic can be stupid and robust.
-  表达原则：用数据结构表达逻辑，而不是用过程表达逻辑
-  ==数据结构很重要！数据结构和算法程序，算法表达了处理过程，数据表达了业务含义。==
-  ==算法中空间换时间，无疑是数据结构对逻辑的最好的体现。==
-- Rule of Least Surprise: In interface design, always do the least surprising thing.
-  传统原则：用最常识的方法设计接口
-- Rule of Silence: When a program has nothing surprising to say, it should say nothing.
-  ==沉默原则：当一个程序可以不说时，它应该什么都不说。==
-- Rule of Repair: Repair what you can — but when you must fail, fail noisily and as soon as possible.
-  修复原则：当程序出现异常，应该明确的抛出异常，并尽早处理。
-  接受的东西要自由，发送的东西要保守。
-  ==对于第三方接口，我们允许更多的参数，但是我们只处理与我们相关的参数。==
-- Rule of Economy: Programmer time is expensive; conserve it in preference to machine time.
-  经济原则：程序员时间很贵，比机器时间更节省时间。
-  ==约定大于配置，尽量少沟通，多约定。==
-- Rule of Generation: Avoid hand-hacking; write programs to write programs when you can.
-  生成原则：避免手打，尽可能编写程序。
-  ==借助公共的组件抽离来完成，依赖于模块化，组件化的抽象，而不是重复的劳动。==
-- Rule of Optimization: Prototype before polishing. Get it working before you optimize it.
-  优化原则：先原型再打磨。在优化它之前，先让它工作起来。
-  ==我们应该忘记小效率，过早优化是万恶之源，这句话是针对局部的优化而言，对于全局，我们依旧应当考虑扩展与多样。==
-- Rule of Diversity: Distrust all claims for one true way.
-  多样性原则：不信任所有声称的真实性。
-  ==所有的设计依赖于现有的认知，认知会随着时间改变。==
-  如果一个产品是确定的话，那么最基础的程序员也能完成他的功能。
-- Rule of Extensibility: Design for the future, because it will be here sooner than you think.
-  扩展性原则：为未来设计，因为它会比你想象的要早。
-  ==永远不要相信你有最终答案，给予设计的灵活与可变。==
+|章节|说明|
+|---|---|
+|1 十七条规则|Unix 哲学归结为 17 条规则，核心是用简单的部件和干净的接口控制复杂度|
+|2 机制与策略|软件提供机制，策略交给上层；同时要有默认策略，照顾不想配置的用户|
+|3 简洁与单一事实来源|设计要简单到明显没有缺陷，每条知识只在一个地方定义|
+|4 边界与记录|成熟的系统有清楚的安全边界，也会记录操作和状态|
+|5 软件的分层|自上而下和自下而上的设计在中间相遇，连接它们的胶水层越薄越好|
 
-> 每18个月，50%的已知内容都会过时
-> ==知识会过时，但是思想不会
+## 1 十七条规则
 
-## 机制与策略的平衡：软件可配置性的取舍
+**Unix 哲学是从实践里总结出来的经验，不是形式化的方法；17 条规则的核心都是控制复杂度。**
 
-> ==软件应当提供相关的机制，而将策略移交给相应的应用程序级别。==
-> 用户*可以*设置策略时，用户*必须*设置策略。
+Henry Spencer 说过，不懂 Unix 的人注定要蹩脚地重新发明它。Eric Raymond 在书里还有一个经验说法：每过 18 个月，一半的知识会过时；会过时的是具体知识，思想不会。AI 写的代码越来越多，这些判断好坏的原则反而更重要。
 
-我们应当提供默认的策略以支撑用户对机制的理解，扩展非技术用户。
-B端软件也同样存在着领域认知障碍，对于领域专业人士，系统软件应当提供机制，来完成专业人士对策略的扩展；对于非专业人士，系统应当提供足够多的策略满足他的选择。
+### 1.1 让程序简单
 
-## Keeping It Clean, Keeping It Simple
+**先保证每个部件简单、看得懂，再谈功能和规模。**
 
-> There are two ways of constructing a software design. One is to make it so simple that there are obviously no deficiencies; the other is to make it so complicated that there are no obvious deficiencies. The first method is far more difficult.
-> 
-> 软件设计有两种构建方式。一个是简单，没有明显的不足；另一个是让它变得复杂，没有明显的缺陷。第一种方法要困难得多。
+|规则|含义|落到工作里|
+|---|---|---|
+|**模块原则（Modularity）**|编写简单的部件，用干净的接口连接|没有银弹，目标是把大多数问题控制在局部|
+|**清晰原则（Clarity）**|清晰胜过聪明|代码主要写给维护的人看，维护最重要的是理解|
+|**简单原则（Simplicity）**|为简单而设计，不到必要时不增加复杂度|模块化是做到简单的方式之一|
+|**节俭原则（Parsimony）**|只有证明别的办法都不行，才写大程序|先写小程序，通常已经够用|
+|**透明原则（Transparency）**|为可见性设计，让检查和调试更容易|调试开关和状态输出从一开始就设计进去|
+|**稳健原则（Robustness）**|稳健来自透明和简单|想提高鲁棒性，先把程序变简单、变透明|
 
-## The SPOT Rule — Single Point of Truth
+### 1.2 接口与协作
 
-> Every piece of knowledge must have a single, unambiguous, authoritative representation within a system.
-> 
-> 系统中的每条知识都应有一个唯一、明确、权威的定义。以审批金额上限为例，页面提示和后端校验都应引用同一份配置。
+**程序要能和别的程序配合，对外的行为要符合直觉。**
 
-## 系统风格与软件风格
-  服务调用边界，决定了用户的数据安全。内存边界，由docker以及K8S控制，特权边界，依赖着RBAC以及ACL的权限设计。可信代码边界，依赖于我们服务调用时数据结构设计以及网关之后的架构设计。
+|规则|含义|落到工作里|
+|---|---|---|
+|**组合原则（Composition）**|设计程序时就考虑和其他程序连接|微服务之间互相调用，尽量减少依赖|
+|**分离原则（Separation）**|策略和机制分开，接口和引擎分开|前端承载策略，后端提供机制，见第 2 章|
+|**最少惊讶原则（Least Surprise）**|用户怎么想，接口就怎么设计|沿用大家熟悉的约定，不另造一套|
+|**沉默原则（Silence）**|没有意外的事要说，就什么都不说|正常时少打日志，有用的信息才不会被淹没|
+|**修复原则（Repair）**|能修复就修复；必须失败时，尽早、明显地失败|出现异常就明确抛出；对第三方接口接收宽松、发送严格，多传的参数可以收，但只处理和自己有关的|
 
-  OS的操作存在记录，那么用户在平台的操作也应当记录。ES是方法之一。文件存在状态的记录，也存在指令的记录。这在每一个成熟的软件之中都应当具备。
-  > redis有持久化机制，mysql有binlog。
-## 软件的分层
-### 自上而下与自下而上
+### 1.3 开发方式
 
-- 自下而上，从具体到抽象
-- 自上而下，从抽象到具体
-> 纯粹自上而下地编程，您可能会发现自己处于一种不舒服的境地，即应用程序逻辑想要的域原语与您实际实现的域原语不匹配。另一方面，如果你纯粹自下而上地编程，你可能会发现自己做了很多与应用程序逻辑无关的工作。
+**用数据、工具和原型省下人的时间，并给以后的变化留余地。**
 
-### 胶水层/粘合层
-当自上而下和自下而上的驱动器碰撞时，应用逻辑的顶层和域原语的底层必须由一层粘合逻辑进行阻抗匹配。
-试图围绕自己的一组数据结构或对象将其组织成中间层，最终可能会有两_层胶水
-> 薄胶原理可以被视为分离规则的完善。策略（应用程序逻辑）应该与机制（域原语）完全分离，
+|规则|含义|落到工作里|
+|---|---|---|
+|**表示原则（Representation）**|把知识放进数据，让逻辑保持简单|数据结构表达业务含义，算法表达处理过程；用空间换时间就是让数据结构替代逻辑|
+|**经济原则（Economy）**|程序员的时间比机器的时间贵|约定大于配置，多约定，少沟通|
+|**生成原则（Generation）**|避免手写重复代码，能生成就生成|抽出公共组件，靠模块化和组件化，不靠重复劳动|
+|**优化原则（Optimization）**|先做原型再打磨，先跑起来再优化|“过早优化是万恶之源”针对的是局部优化；全局上仍要考虑扩展和多样|
+|**多样原则（Diversity）**|不相信任何“唯一正确的方法”|设计依赖当前的认知，认知会随时间改变；如果产品的答案是确定的，最基础的程序员也能把它做出来|
+|**扩展原则（Extensibility）**|为未来设计，未来比想象中来得早|不要认为自己手里是最终答案，给设计留出灵活和可变的空间|
 
-### 共享库
-库分层的一个重要形式是==插件==
-Unix编程风格强调模块化和定义良好的API的一个结果是，将程序分解为连接库集合的胶水位，特别是共享库
+## 2 机制与策略
 
+**软件应当提供机制，把策略交给上层决定；同时给出合理的默认策略，让不想配置的人也能直接用。**
+
+机制是“能做什么”，策略是“怎么用”。两者变化的速度不同，焊死在一起，改策略就会动摇机制。
+
+|用户|系统要给什么|例子|
+|---|---|---|
+|**领域专业人士**|机制：由他们自己扩展策略|规则引擎开放条件和动作，由业务专家自己组合|
+|**非专业人士**|足够多的现成策略，可以直接选|提供几套常用模板，选一个就能用|
+
+- **可配置的代价**：用户可以设置策略的地方，往往会变成用户必须设置策略。
+- **默认策略的作用**：用户先用默认策略理解机制，有需要再改；B 端软件的用户也有领域认知的门槛，更需要默认策略。
+
+## 3 简洁与单一事实来源
+
+**简洁让缺陷无处可藏，单一事实来源让同一条知识不会出现两种说法。**
+
+### 3.1 保持简洁
+
+**设计软件有两种方式：简单到明显没有缺陷，或者复杂到没有明显的缺陷；第一种难得多，也值得多花时间。**
+
+这是 Hoare 的说法。判断一个设计是不是前一种，可以看能不能在几分钟内给同事讲清楚它为什么是对的。
+
+### 3.2 SPOT 规则
+
+**SPOT（Single Point of Truth）要求系统里的每一条知识，只有一个明确、权威的定义。**
+
+|情况|没有单一来源|有单一来源|
+|---|---|---|
+|**审批金额上限**|页面提示和后端校验各写一个数字，改了一处忘了另一处|两边都引用同一份配置|
+|**接口字段**|文档和代码各写一份，逐渐对不上|从代码或同一份定义生成文档|
+
+## 4 边界与记录
+
+**系统的风格体现在两件事上：边界划在哪里，操作和状态有没有记录。**
+
+### 4.1 四种边界
+
+**操作系统里的内存隔离、特权分级和受信代码，在服务端系统里都有对应的做法。**
+
+|边界|靠什么划|作用|
+|---|---|---|
+|**服务调用边界**|服务之间的接口和鉴权|决定用户数据的安全|
+|**内存边界**|Docker 和 Kubernetes|隔离进程和资源|
+|**特权边界**|RBAC 和 ACL 权限设计|控制谁能做什么|
+|**可信代码边界**|服务调用时的数据结构设计，以及网关之后的架构设计|决定哪些代码和数据可以信任|
+
+### 4.2 操作和状态的记录
+
+**操作系统会记录操作，成熟的业务平台也应当记录用户的操作；记录分为状态和指令两种。**
+
+|记录方式|记什么|例子|
+|---|---|---|
+|**记状态**|某一时刻的完整数据|Redis 的 RDB 快照|
+|**记指令**|每一次修改操作|Redis 的 AOF、MySQL 的 binlog|
+
+用户的操作日志可以写进 Elasticsearch，方便检索。两种记录方式的取舍见[《Redis持久化与内存管理》](../../基础/缓存/2%20Redis持久化与内存管理)和[《MySQL日志》](../../基础/数据库/2%20MySQL日志)。
+
+## 5 软件的分层
+
+**设计可以从顶层往下，也可以从底层往上；两边相遇的地方需要胶水层，胶水越薄，系统越好维护。**
+
+### 5.1 自上而下与自下而上
+
+**自上而下从抽象到具体，自下而上从具体到抽象；只用其中一种都会出问题，实际要两种并用。**
+
+|方向|做法|只用这一种的问题|
+|---|---|---|
+|**自上而下**|先定应用逻辑，再往下细化|应用逻辑想要的底层操作，实际可能实现不了|
+|**自下而上**|先封装底层的具体操作，再往上组合|可能做了很多和应用逻辑无关的工作|
+
+### 5.2 胶水层
+
+**两个方向在中间相遇时，需要一层胶水逻辑把顶层的应用逻辑和底层的领域原语接起来；胶水只负责粘合，要尽量薄。**
+
+- **薄胶水是分离原则的细化**：策略（应用逻辑）和机制（领域原语）要完全分开。一段代码既不是策略也不是机制，多半只是在增加复杂度。
+- **容易犯的错**：围绕自己的一组数据结构或对象，把胶水做成一个中间层，结果变成上下两层胶水。
+
+### 5.3 共享库与插件
+
+**Unix 强调模块化和定义清楚的 API，结果是程序被拆成一组库，加上连接它们的薄胶水。**
+
+- **共享库**：把服务例程集中成单独的库，主程序只管界面和高层流程，换一个前端也能复用。
+- **插件**：库分层的一种重要形式，启动后才动态加载，通过固定的入口点完成特定任务，如编辑器的语法高亮插件。
+
+## 参考资料
+
+1. Eric S. Raymond，[《The Art of UNIX Programming》](http://www.catb.org/esr/writings/taoup/html/)

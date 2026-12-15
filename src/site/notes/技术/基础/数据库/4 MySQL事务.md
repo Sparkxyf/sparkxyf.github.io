@@ -120,7 +120,7 @@
 
 - **一致性为什么不是单独的机制？** 数据库能保证的是修改不丢、不半途而废、并发时不互相干扰；转账代码如果写成“只扣不加”，数据库照样提交，余额总和就不对了。所以一致性最终还要靠应用逻辑。
 - **持久性保证的是高可靠，不是高可用。** 磁盘损坏、机房故障这类外部故障造成的数据丢失不在它的范围内，要靠备份和复制。
-- **持久性也有档位。** `innodb_flush_log_at_trx_commit` 不设为 1 时，提交成功的事务在宕机后也可能丢失。redo log、undo log 怎么写、何时刷盘、怎么和 binlog 协同，见《MySQL日志》。
+- **持久性也有档位。** `innodb_flush_log_at_trx_commit` 不设为 1 时，提交成功的事务在宕机后也可能丢失。redo log、undo log 怎么写、何时刷盘、怎么和 binlog 协同，见[《MySQL日志》](2%20MySQL日志)。
 
 ### 1.2 事务由存储引擎实现
 
@@ -179,9 +179,9 @@ SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;
 
 **幻读专指新插入的行，而且只针对当前读。** 可重复读下普通查询是快照读，看不到别人后来插入的行，所以幻读只会出现在当前读里，也就是 `select ... for update`、`update`、`delete` 这类读最新版本的语句（见 3.6）。B 把一件已有商品的库存改成 0，让 A 第二次用当前读多看到一件，也不算幻读，因为这件商品不是新插入的。
 
-**InnoDB 的可重复读能不能防住幻读？** 要分两种读看：快照读靠 MVCC，看不到读视图建立之后插入的行；当前读靠 next-key lock 锁住扫描到的范围，别人插不进来。但同一个事务里先快照读、再当前读，仍可能看到新行，例子见 3.6。幻读会带来什么问题、间隙锁怎么加，见《MySQL锁详解》。
+**InnoDB 的可重复读能不能防住幻读？** 要分两种读看：快照读靠 MVCC，看不到读视图建立之后插入的行；当前读靠 next-key lock 锁住扫描到的范围，别人插不进来。但同一个事务里先快照读、再当前读，仍可能看到新行，例子见 3.6。幻读会带来什么问题、间隙锁怎么加，见[《MySQL锁详解》](5%20MySQL锁详解)。
 
-**丢失更新在数据库层面不会发生，出问题的是应用层的“先读后写”。** B 要改 A 正在改的行，得等 A 的行锁释放，两个写不会同时落下去，任何隔离级别都是这样。但程序先把库存读进内存、算好再写回，两次之间别人写过，就会把别人的结果覆盖掉，上表的例子就是这种情况。避免办法是让数据库基于最新值计算，写成 `update ... set k = k - 1`（`update` 是当前读，见 3.6）；或者读的时候就加锁（`select ... for update`），或者用版本号做乐观锁，后两种见《MySQL锁详解》。
+**丢失更新在数据库层面不会发生，出问题的是应用层的“先读后写”。** B 要改 A 正在改的行，得等 A 的行锁释放，两个写不会同时落下去，任何隔离级别都是这样。但程序先把库存读进内存、算好再写回，两次之间别人写过，就会把别人的结果覆盖掉，上表的例子就是这种情况。避免办法是让数据库基于最新值计算，写成 `update ... set k = k - 1`（`update` 是当前读，见 3.6）；或者读的时候就加锁（`select ... for update`），或者用版本号做乐观锁，后两种见[《MySQL锁详解》](5%20MySQL锁详解)。
 
 ### 2.3 用一个例子看四个级别
 
@@ -224,7 +224,7 @@ SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;
 |**锁冲突**|锁范围小，写冲突多时锁等待少|读多写少时和 RC 差不多；写冲突多时，间隙锁带来更多锁等待和死锁|
 |**适合**|不需要事务内静态视图的业务；从 Oracle 迁来的应用（Oracle 默认 RC）|对账：校对“上月余额 + 本月账单 = 当前余额”时，不希望新交易影响结果|
 
-业务不需要可重复读的保证时，RC 的锁范围更小，是合理的选择，不少公司用的就是 RC 加 row 格式的 binlog；但选 RC 要能说清理由，不要只因为别人都这么用。RR 下间隙锁具体锁哪些范围，见《MySQL锁详解》。
+业务不需要可重复读的保证时，RC 的锁范围更小，是合理的选择，不少公司用的就是 RC 加 row 格式的 binlog；但选 RC 要能说清理由，不要只因为别人都这么用。RR 下间隙锁具体锁哪些范围，见[《MySQL锁详解》](5%20MySQL锁详解)。
 
 ## 3 MVCC
 
@@ -236,7 +236,7 @@ SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;
 
 在 MySQL 的 InnoDB 中，每次更新一条记录，都会在 **undo log（回滚日志）** 中保存还原上一版本所需的信息。假设一个值依次从 `1` 改为 `2`、`3`、`4`，就可以从当前值 `4` 逐步还原出 `3`、`2`、`1`。
 
-<svg style="max-width:100%;height:auto" xmlns="http://www.w3.org/2000/svg" width="1060" height="365" viewBox="0 0 1060 365" role="img"><title>MVCC 版本链与读视图</title><desc>当前值为 4，沿 undo 依次还原 3、2、1。视图 A、B、C 分别读取 1、2、4。</desc><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#34566b"/></marker></defs><rect width="1060" height="365" rx="18" fill="#faf9f5"/><g font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#243d49"><text x="42" y="50" font-size="30" text-anchor="start" font-weight="650">MVCC：同一条记录的三个读视图</text><text x="42" y="86" font-size="19" text-anchor="start" font-weight="400">不同事务依次提交更新，记录值从 1 变为 2、3、4。读取旧版本时沿箭头回溯。</text><rect x="70" y="147" width="140" height="77" rx="9" fill="#eaf0f2" stroke="#70908e"/><text x="140" y="172" font-size="16" text-anchor="middle" font-weight="400">历史版本</text><text x="140" y="210" font-size="34" text-anchor="middle" font-weight="650">1</text><rect x="330" y="147" width="140" height="77" rx="9" fill="#eaf0f2" stroke="#70908e"/><text x="400" y="172" font-size="16" text-anchor="middle" font-weight="400">历史版本</text><text x="400" y="210" font-size="34" text-anchor="middle" font-weight="650">2</text><path d="M327 185h-111" fill="none" stroke="#34566b" stroke-width="2" marker-end="url(#a)"/><text x="270" y="166" font-size="17" text-anchor="middle" font-weight="400">undo</text><rect x="590" y="147" width="140" height="77" rx="9" fill="#eaf0f2" stroke="#70908e"/><text x="660" y="172" font-size="16" text-anchor="middle" font-weight="400">历史版本</text><text x="660" y="210" font-size="34" text-anchor="middle" font-weight="650">3</text><path d="M587 185h-111" fill="none" stroke="#34566b" stroke-width="2" marker-end="url(#a)"/><text x="530" y="166" font-size="17" text-anchor="middle" font-weight="400">undo</text><rect x="850" y="147" width="140" height="77" rx="9" fill="#e5f3ee" stroke="#70908e"/><text x="920" y="172" font-size="16" text-anchor="middle" font-weight="400">当前版本</text><text x="920" y="210" font-size="34" text-anchor="middle" font-weight="650">4</text><path d="M847 185h-111" fill="none" stroke="#34566b" stroke-width="2" marker-end="url(#a)"/><text x="790" y="166" font-size="17" text-anchor="middle" font-weight="400">undo</text><path d="M140 267v-38" stroke="#34566b" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#a)"/><rect x="52" y="270" width="176" height="49" rx="24" fill="#fff1d7" stroke="#c7a96a"/><text x="140" y="301" font-size="20" text-anchor="middle" font-weight="400">视图 A 读取 1</text><path d="M400 267v-38" stroke="#34566b" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#a)"/><rect x="312" y="270" width="176" height="49" rx="24" fill="#fff1d7" stroke="#c7a96a"/><text x="400" y="301" font-size="20" text-anchor="middle" font-weight="400">视图 B 读取 2</text><path d="M920 267v-38" stroke="#34566b" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#a)"/><rect x="832" y="270" width="176" height="49" rx="24" fill="#fff1d7" stroke="#c7a96a"/><text x="920" y="301" font-size="20" text-anchor="middle" font-weight="400">视图 C 读取 4</text></g></svg>
+<svg style="max-width:100%;height:auto" xmlns="http://www.w3.org/2000/svg" width="1060" height="365" viewBox="0 0 1060 365" role="img"><title>MVCC 版本链与读视图</title><desc>当前值为 4，沿 undo 依次还原 3、2、1。视图 A、B、C 分别读取 1、2、4。</desc><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#34566b"/></marker></defs><rect width="1060" height="365" rx="18" fill="#ffffff"/><g font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#243d49"><text x="42" y="50" font-size="30" text-anchor="start" font-weight="650">MVCC：同一条记录的三个读视图</text><text x="42" y="86" font-size="19" text-anchor="start" font-weight="400">不同事务依次提交更新，记录值从 1 变为 2、3、4。读取旧版本时沿箭头回溯。</text><rect x="70" y="147" width="140" height="77" rx="9" fill="#eaf0f2" stroke="#70908e"/><text x="140" y="172" font-size="16" text-anchor="middle" font-weight="400">历史版本</text><text x="140" y="210" font-size="34" text-anchor="middle" font-weight="650">1</text><rect x="330" y="147" width="140" height="77" rx="9" fill="#eaf0f2" stroke="#70908e"/><text x="400" y="172" font-size="16" text-anchor="middle" font-weight="400">历史版本</text><text x="400" y="210" font-size="34" text-anchor="middle" font-weight="650">2</text><path d="M327 185h-111" fill="none" stroke="#34566b" stroke-width="2" marker-end="url(#a)"/><text x="270" y="166" font-size="17" text-anchor="middle" font-weight="400">undo</text><rect x="590" y="147" width="140" height="77" rx="9" fill="#eaf0f2" stroke="#70908e"/><text x="660" y="172" font-size="16" text-anchor="middle" font-weight="400">历史版本</text><text x="660" y="210" font-size="34" text-anchor="middle" font-weight="650">3</text><path d="M587 185h-111" fill="none" stroke="#34566b" stroke-width="2" marker-end="url(#a)"/><text x="530" y="166" font-size="17" text-anchor="middle" font-weight="400">undo</text><rect x="850" y="147" width="140" height="77" rx="9" fill="#e5f3ee" stroke="#70908e"/><text x="920" y="172" font-size="16" text-anchor="middle" font-weight="400">当前版本</text><text x="920" y="210" font-size="34" text-anchor="middle" font-weight="650">4</text><path d="M847 185h-111" fill="none" stroke="#34566b" stroke-width="2" marker-end="url(#a)"/><text x="790" y="166" font-size="17" text-anchor="middle" font-weight="400">undo</text><path d="M140 267v-38" stroke="#34566b" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#a)"/><rect x="52" y="270" width="176" height="49" rx="24" fill="#fff1d7" stroke="#c7a96a"/><text x="140" y="301" font-size="20" text-anchor="middle" font-weight="400">视图 A 读取 1</text><path d="M400 267v-38" stroke="#34566b" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#a)"/><rect x="312" y="270" width="176" height="49" rx="24" fill="#fff1d7" stroke="#c7a96a"/><text x="400" y="301" font-size="20" text-anchor="middle" font-weight="400">视图 B 读取 2</text><path d="M920 267v-38" stroke="#34566b" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#a)"/><rect x="832" y="270" width="176" height="49" rx="24" fill="#fff1d7" stroke="#c7a96a"/><text x="920" y="301" font-size="20" text-anchor="middle" font-weight="400">视图 C 读取 4</text></g></svg>
 
 在**可重复读**下，事务通常在第一次普通 `SELECT` 时建立读视图，后续普通查询复用它。比如视图 A、B、C 分别在值为 `1`、`2`、`4` 时建立，即使其他事务后来把值改为 `5` 并提交，它们仍分别读到 `1`、`2`、`4`。这就是 **MVCC（多版本并发控制）**。
 
@@ -258,7 +258,7 @@ SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;
 
 - **旧版本不是存好的副本。** 物理上只有最新的那一行；要哪个旧版本，就从当前版本出发，依次执行 undo 算出来。一行改过 3 次，要读最早的版本，就要从当前版本连续执行 3 条 undo。
 - **所以版本链越长，快照读越慢。** 很旧的读视图可能要回溯很多个版本才找到可见的那个，例子见 4.3。
-- undo log 分哪几类、什么时候被 purge 清理，见《MySQL日志》；理解 MVCC 只需要知道版本链靠 undo 回溯。
+- undo log 分哪几类、什么时候被 purge 清理，见[《MySQL日志》](2%20MySQL日志)；理解 MVCC 只需要知道版本链靠 undo 回溯。
 
 ### 3.3 读视图：活跃事务数组与高低水位
 
@@ -482,7 +482,7 @@ INSERT INTO t (id, k) VALUES (1, 1), (2, 2);
 |**快照读**（一致性非锁定读，consistent nonlocking read）|读提交、可重复读下的普通 `select`|读视图可见的版本|不加锁，别人正在改的行也不用等|A 在时刻 6 读到 `1`|
 |**当前读**（锁定读，locking read）|`select ... lock in share mode`（加读锁）、`select ... for update`（加写锁）、`update`、`delete`、`insert`|最新版本|加锁，锁到事务结束才释放|B 的 `update` 基于 `(1,2)` 算出 `(1,3)`；A 若改用 `select ... for update` 查，会被 B 的写锁挡住，等 B 提交后读到 `3`|
 
-- **当前读遇到行锁就要等。** 把事务 C 改成更新后先不提交：`(1,2)` 已经生成，但 C 还持有 id = 1 的写锁；B 的 `update` 要当前读并加写锁，只能等 C 提交。快照读、当前读和行锁就这样串了起来，两阶段锁协议和锁等待见《MySQL锁详解》。
+- **当前读遇到行锁就要等。** 把事务 C 改成更新后先不提交：`(1,2)` 已经生成，但 C 还持有 id = 1 的写锁；B 的 `update` 要当前读并加写锁，只能等 C 提交。快照读、当前读和行锁就这样串了起来，两阶段锁协议和锁等待见[《MySQL锁详解》](5%20MySQL锁详解)。
 - 8.0 起 `lock in share mode` 也可以写成 `for share`，并新增 `NOWAIT`、`SKIP LOCKED` 选项。
 
 **同一个事务里混用两种读，会看到看似矛盾的结果：**
@@ -492,7 +492,7 @@ INSERT INTO t (id, k) VALUES (1, 1), (2, 2);
 |**快照读之后的当前读出现幻读**|A 用普通 `select` 查“库存为 0 的商品”得到 1 件；B 插入一件库存为 0 的商品并提交；A 再用 `select ... for update` 查同一条件，得到 2 件|快照读看不到 B 的插入；当前读读最新数据，next-key lock 只能挡住加锁之后的插入，挡不住加锁之前已经提交的|
 |**更新“改不掉”**|A 先查询建好视图，看到 `(1,1)`、`(2,2)`；B 把两行的 k 都加 4 并提交；A 执行 `update t set k = 0 where id = k`，影响 0 行；A 再查询，看到的仍是 `(1,1)`、`(2,2)`|`update` 是当前读，最新版本里已经没有 id 等于 k 的行；之后的查询是快照读，还在看旧版本|
 
-第二种情况在业务里很常见：用 version 字段做乐观锁（`update ... where id = ? and version = ?`）时，要看影响行数是不是预期值来判断更新是否成功，失败就结束事务、重新查询再更新，细节见《MySQL锁详解》。
+第二种情况在业务里很常见：用 version 字段做乐观锁（`update ... where id = ? and version = ?`）时，要看影响行数是不是预期值来判断更新是否成功，失败就结束事务、重新查询再更新，细节见[《MySQL锁详解》](5%20MySQL锁详解)。
 
 ### 3.7 RC 与 RR：读视图的创建时机
 
@@ -563,7 +563,7 @@ B 在两种级别下都读到 `3`，因为那是它自己改的。读提交下 `
 |**快照读越来越慢**|读视图越旧，要沿版本链回溯的 undo 越多|A 用 `with consistent snapshot` 启动后，B 对 id = 1 更新 100 万次；A 普通查询 id = 1 要执行 100 万次 undo，耗时 800 ms，而加 `lock in share mode` 的当前读只要 0.2 ms|
 |**出错的代价大**|中途失败要回滚已做的全部修改，回滚可能比执行还久，重来的代价更难接受|给 1 亿个账户计息的一条 `update` 要跑几个小时，跑到一半出错就前功尽弃|
 
-undo 怎么被 purge 清理、长事务为什么让 undo 越积越多，见《MySQL日志》。
+undo 怎么被 purge 清理、长事务为什么让 undo 越积越多，见[《MySQL日志》](2%20MySQL日志)。
 
 ### 4.4 监控与治理
 
@@ -609,7 +609,7 @@ WHERE TIME_TO_SEC(TIMEDIFF(NOW(), trx_started)) > 60;
 |**什么时候分配**|事务第一次执行修改语句时；加了 `for update` 的查询也算，这个事务就不再是只读事务|`begin; select ...;` 时还没有 trx_id，接着执行 `insert` 才分到，例如 1289|
 |**为什么不连续**|`update`、`delete` 除了事务本身，还要把旧数据标记删除、放进 purge 队列，这一步也会让 `max_trx_id` 加 1；InnoDB 的后台操作（如索引统计）也会启动内部事务|一个 `update` 事务至少让 `max_trx_id` 加 2|
 |**在哪里看**|`information_schema.innodb_trx` 的 `trx_id` 列|`select trx_id, trx_mysql_thread_id from information_schema.innodb_trx;`|
-|**和 Xid 有什么区别**|Xid 由 Server 层维护，用来在 redo log 和 binlog 之间对应同一个事务（见《MySQL日志》）；trx_id 是 InnoDB 自己的，用于可见性判断|Xid 的来源是内存变量，重启后从头计数；`max_trx_id` 会持久化，重启不清零|
+|**和 Xid 有什么区别**|Xid 由 Server 层维护，用来在 redo log 和 binlog 之间对应同一个事务（见[《MySQL日志》](2%20MySQL日志)）；trx_id 是 InnoDB 自己的，用于可见性判断|Xid 的来源是内存变量，重启后从头计数；`max_trx_id` 会持久化，重启不清零|
 
 ### 5.2 只读事务不分配 trx_id
 
@@ -662,7 +662,7 @@ WHERE TIME_TO_SEC(TIMEDIFF(NOW(), trx_started)) > 60;
 |**协调者单点**|TM 在第一阶段之后挂掉，RM 停在准备状态，不知道该提交还是回滚|两个库都卡在准备状态，锁一直不释放|
 |**数据不一致**|第二阶段只有部分 RM 收到提交指令|上海库扣了款，北京库还没入账|
 
-MySQL 内部也用同样的两阶段提交，让 InnoDB 的 redo log 和 binlog 保持一致，这叫内部 XA，见《MySQL日志》。
+MySQL 内部也用同样的两阶段提交，让 InnoDB 的 redo log 和 binlog 保持一致，这叫内部 XA，见[《MySQL日志》](2%20MySQL日志)。
 
 ### 6.2 MySQL 的外部 XA
 

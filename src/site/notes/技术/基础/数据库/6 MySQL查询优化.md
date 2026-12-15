@@ -127,7 +127,7 @@ CREATE TABLE t_order (
 |字段|含义|偏高说明什么|例子|
 |---|---|---|---|
 |`Query_time`|语句总耗时|要乘上执行频次看总量|单次 50ms、每秒执行几千次的语句，往往比单次 2 秒、一天几次的更危险|
-|`Lock_time`|等锁的时间|行锁冲突、表锁或 MDL，问题不在执行计划，见《MySQL锁详解》|按主键更新一行，`Lock_time` 却占了几秒|
+|`Lock_time`|等锁的时间|行锁冲突、表锁或 MDL，问题不在执行计划，见[《MySQL锁详解》](5%20MySQL锁详解)|按主键更新一行，`Lock_time` 却占了几秒|
 |`Rows_examined`|Server 层从引擎取了多少行（口径见 2.1）|缺索引、索引区分度差、多余的排序或临时表|`select * from t where age > 30` 扫了 10 万行|
 |`Rows_sent`|返回给客户端多少行|查询范围太大，或分页太深|一次返回几万行给应用，应用只用前 20 行|
 
@@ -186,13 +186,13 @@ type 只反映单表的访问效率。ref 如果要大量回表，可能比 inde
 |---|---|---|---|
 |Using index|**覆盖索引**（covering index）：要的列都在索引里，只读索引不回表|`select id, city from t where city='杭州'`：city 索引的叶子里带着主键 id|好信号|
 |Using where|引擎返回行之后，Server 层再按 WHERE 过滤|`select * from t where age > 30`，type 是 ALL|过滤掉的行很多，说明条件列缺合适的索引|
-|Using index condition|**索引下推**（Index Condition Pushdown，ICP）：引擎在索引里先判断能判断的条件，再回表；显示它表示“可以下推”|给 t 建 `(city, name)` 后，`where city='杭州' and name like '%三'`|见《MySQL索引》|
+|Using index condition|**索引下推**（Index Condition Pushdown，ICP）：引擎在索引里先判断能判断的条件，再回表；显示它表示“可以下推”|给 t 建 `(city, name)` 后，`where city='杭州' and name like '%三'`|见[《MySQL索引》](3%20MySQL索引)|
 |Using filesort|不能按索引顺序取，要额外排序；名字是历史遗留，内存够时在内存里排，不一定有磁盘 IO|`select city, name, age from t where city='杭州' order by name`|第 3 章|
 |Using temporary|用了内部临时表|`select age, count(*) from t group by age`；union|第 5 章|
 |Using join buffer (Block Nested Loop)|被驱动表的关联字段没有可用索引，5.7 用 BNL|`t_order.user_id` 没有索引时和 t 关联|第 4 章|
 |Using join buffer (hash join)|8.0 用 hash join|同上，在 8.0 上执行|第 4 章|
 |Using join buffer (Batched Key Access)|用了 BKA|打开 BKA 后执行 `t join t_order`|第 4 章|
-|Using MRR|回表前先把主键排好序|`select * from t where city in ('杭州','苏州')`，关掉按成本判断之后|见《MySQL索引》|
+|Using MRR|回表前先把主键排好序|`select * from t where city in ('杭州','苏州')`，关掉按成本判断之后|见[《MySQL索引》](3%20MySQL索引)|
 |Using index for group-by|**松散索引扫描**（loose index scan）：每组只读少数几条索引记录|给 t 建 `(city, age)` 后，`select city, max(age) from t group by city`|第 5 章|
 |Select tables optimized away|优化阶段已算出结果|`select min(id) from t`|好信号|
 
@@ -210,7 +210,7 @@ type 只反映单表的访问效率。ref 如果要大量回表，可能比 inde
 |`SHOW STATUS LIKE 'Last_query_cost'`|上一条查询的估算成本|比较两种 join 顺序的成本，见 2.2|
 |状态变量|实际读了多少行、建了多少磁盘临时表|执行前后各查一次 `Innodb_rows_read` 求差；看 `Created_tmp_disk_tables` 和 `Created_tmp_tables` 的增量|
 |`EXPLAIN ANALYZE`|真正执行语句，按树形输出每一步的实际耗时、行数和循环次数|在测试环境对照 rows 估算和实际行数|
-|`ANALYZE TABLE`|重新采样统计信息|rows 和实际差得很远时，见《MySQL索引》|
+|`ANALYZE TABLE`|重新采样统计信息|rows 和实际差得很远时，见[《MySQL索引》](3%20MySQL索引)|
 
 EXPLAIN 自身有局限：不显示触发器、存储过程、自定义函数的影响；rows 按“最多可能读多少行”给出，LIMIT 实际能少读多少要执行时才知道。
 
@@ -252,15 +252,15 @@ EXPLAIN 自身有局限：不显示触发器、存储过程、自定义函数的
 
 |原因|说明|例子|
 |---|---|---|
-|统计信息不准|InnoDB 因为 MVCC 没有精确的总行数，索引基数靠采样估算|有长事务时删光再重插，二级索引上的估算行数会翻倍（见《MySQL索引》）|
+|统计信息不准|InnoDB 因为 MVCC 没有精确的总行数，索引基数靠采样估算|有长事务时删光再重插，二级索引上的估算行数会翻倍（见[《MySQL索引》](3%20MySQL索引)）|
 |估算成本不等于实际成本|不知道哪些页已在内存里、读取是不是顺序的|整张表都在 Buffer Pool 里，仍按读磁盘算|
-|成本最低不等于最快|它比较的是估算成本|为了省掉排序，选了扫描行数多得多的索引（例子见《MySQL索引》）|
+|成本最低不等于最快|它比较的是估算成本|为了省掉排序，选了扫描行数多得多的索引（例子见[《MySQL索引》](3%20MySQL索引)）|
 |不考虑并发|不看同时在跑的其他查询|—|
 |有些选择按规则不按成本|规则优先|有 `MATCH()` 且有全文索引时，一定用全文索引|
 |不计算存储过程、自定义函数的成本|—|—|
 |不能穷举所有计划|n 张表有 n! 种关联顺序，表数超过 `optimizer_search_depth` 时改用贪婪搜索，可能错过最优解|10 张表有 3628800 种顺序|
 
-有的优化只看语句本身，做一次就一直有效（静态优化，比如化简 WHERE）；有的依赖具体参数值和数据，每次执行都要重新评估（动态优化），Extra 出现 `Range checked for each record` 时，关联中的每一行都会重新选一次索引。选错索引时的处理办法（`analyze table`、`force index`、改写语句、增删索引）见《MySQL索引》。
+有的优化只看语句本身，做一次就一直有效（静态优化，比如化简 WHERE）；有的依赖具体参数值和数据，每次执行都要重新评估（动态优化），Extra 出现 `Range checked for each record` 时，关联中的每一行都会重新选一次索引。选错索引时的处理办法（`analyze table`、`force index`、改写语句、增删索引）见[《MySQL索引》](3%20MySQL索引)。
 
 8.0 起优化器可以用直方图估算没有索引的列的数据分布：8.0.19 起可以对 InnoDB 数据高效采样来生成，8.0.31 起可以用 `ANALYZE TABLE ... UPDATE HISTOGRAM ... USING DATA` 直接给定，8.4 起建直方图时加 `AUTO UPDATE`，之后每次 ANALYZE TABLE 和自动重算统计信息时都会更新。
 
@@ -312,7 +312,7 @@ EXPLAIN 自身有局限：不显示触发器、存储过程、自定义函数的
 |`optimizer_switch`|一组开关，控制 MRR、BKA、ICP、索引合并等优化|`set optimizer_switch='mrr=on,mrr_cost_based=off,batched_key_access=on'`，见 4.3|
 |`optimizer_search_depth`|穷举关联顺序的深度，调低能让优化器少花时间|表很多、大量线程长时间停在 statistics 状态时|
 
-`force index` 有几个代价：写法不优美；索引改了名，语句也得跟着改；迁到别的数据库可能不兼容；最主要的是不及时，通常线上出了问题才加，还要测试、发布。数据库的问题尽量在数据库内部解决，先试 `analyze table`、改写语句、增删索引。`FOR UPDATE`、`LOCK IN SHARE MODE` 不是优化提示，而是加锁读，见《MySQL锁详解》；`SQL_CALC_FOUND_ROWS` 见 6.5。
+`force index` 有几个代价：写法不优美；索引改了名，语句也得跟着改；迁到别的数据库可能不兼容；最主要的是不及时，通常线上出了问题才加，还要测试、发布。数据库的问题尽量在数据库内部解决，先试 `analyze table`、改写语句、增删索引。`FOR UPDATE`、`LOCK IN SHARE MODE` 不是优化提示，而是加锁读，见[《MySQL锁详解》](5%20MySQL锁详解)；`SQL_CALC_FOUND_ROWS` 见 6.5。
 
 ## 3 order by
 
@@ -649,7 +649,7 @@ BNL 的代价不只是慢：
 |---|---|---|
 |磁盘 IO|被驱动表可能被扫好几遍|语句结束就消失|
 |CPU|N×M 次比较，本例 40 亿次|语句结束就消失|
-|Buffer Pool 命中率|冷的被驱动表被多次扫描、语句又超过 1 秒时，冷页会被移进 young 区，把热数据挤掉；被驱动表很大时，业务正常访问的页来不及进入 young 区就被淘汰（LRU 的分区机制见《MySQL体系结构》）|语句结束后还要靠后续查询慢慢恢复|
+|Buffer Pool 命中率|冷的被驱动表被多次扫描、语句又超过 1 秒时，冷页会被移进 young 区，把热数据挤掉；被驱动表很大时，业务正常访问的页来不及进入 young 区就被淘汰（LRU 的分区机制见[《MySQL体系结构》](1%20MySQL体系结构)）|语句结束后还要靠后续查询慢慢恢复|
 |长事务|语句执行时间长|执行期间一直存在|
 
 所以执行前先用 EXPLAIN 看 Extra：出现 Using join buffer (Block Nested Loop) 就要优化，最常见的做法是给被驱动表的关联字段加索引，回到 NLJ（还可以配合 4.3 的 BKA）；为一条低频语句建索引不划算时，可以用临时表（见 5.1）或 hash join（见 4.4）。驱动表有过滤条件时，先过滤再放进 join_buffer。
@@ -658,7 +658,7 @@ BNL 的代价不只是慢：
 
 **NLJ 每次只拿一个关联值去被驱动表查，回表是一次次的随机读；BKA 先把驱动表的一批关联值攒进 join_buffer，再借 MRR 把要回表的主键排好序，按顺序去读，把随机读变成接近顺序的读。**
 
-**Multi-Range Read**（MRR）是单表上的优化：在二级索引上拿到一批记录后，先把它们的主键放进 `read_rnd_buffer`（大小由 `read_rnd_buffer_size` 控制，默认 256KB）、排好序，再按主键顺序回表。原理、适用条件和开关见《MySQL索引》。
+**Multi-Range Read**（MRR）是单表上的优化：在二级索引上拿到一批记录后，先把它们的主键放进 `read_rnd_buffer`（大小由 `read_rnd_buffer_size` 控制，默认 256KB）、排好序，再按主键顺序回表。原理、适用条件和开关见[《MySQL索引》](3%20MySQL索引)。
 
 NLJ 用不上 MRR，因为它每次只给被驱动表传一个值。**Batched Key Access**（BKA）就是为此做的改进，Index Nested-Loop 的语句在 `user_id` 有索引时变成：
 
@@ -796,7 +796,7 @@ insert 时扫一遍 big 的 100 万行；join 时 small 的 1000 行各到 temp_
 用临时表要注意：
 
 - 连接池里的长连接不会断开，临时表也就不会自动删除，连接被别的请求复用时可能看到上一个请求留下的临时表，用完要主动 drop。
-- binlog 是 row 格式时，临时表相关的语句不写 binlog；statement、mixed 格式下要写，线程退出时还要补写一条 `DROP TEMPORARY TABLE` 传给备库。少了这些麻烦也是选 row 格式的一个理由，binlog 格式见《MySQL日志》。
+- binlog 是 row 格式时，临时表相关的语句不写 binlog；statement、mixed 格式下要写，线程退出时还要补写一条 `DROP TEMPORARY TABLE` 传给备库。少了这些麻烦也是选 row 格式的一个理由，binlog 格式见[《MySQL日志》](2%20MySQL日志)。
 - 有读写分离时，事务里建了临时表，后续请求都要路由到主库，备库上没有这个会话的临时表。
 
 8.0 引入事务型数据字典，`.frm` 文件被淘汰，表结构不再单独存成文件。
@@ -895,7 +895,7 @@ age | c
 
 **5.7 的内存内部临时表用的就是 Memory 引擎：数据按写入顺序放在数组里，所以同一条加了 order by null 的 group by，在内存临时表和磁盘临时表（InnoDB，按主键有序）里返回的顺序不同；普通业务表不该用 Memory 引擎，临时表却正好适合它。**
 
-Memory 引擎是**堆组织表**（Heap Organized Table）：数据按写入顺序存在数组里，主键默认是 hash 索引，索引里存的是数据的位置。InnoDB 是**索引组织表**（Index Organized Table）：数据就放在主键 B+ 树上，总是有序。两种组织方式和引擎的全面对比见《MySQL体系结构》。
+Memory 引擎是**堆组织表**（Heap Organized Table）：数据按写入顺序存在数组里，主键默认是 hash 索引，索引里存的是数据的位置。InnoDB 是**索引组织表**（Index Organized Table）：数据就放在主键 B+ 树上，总是有序。两种组织方式和引擎的全面对比见[《MySQL体系结构》](1%20MySQL体系结构)。
 
 这个差别直接体现在 group by 的结果上。5.3 的例子加上 `order by null` 后：
 
@@ -936,7 +936,7 @@ t 现在有 10 万行，三个会话在可重复读隔离级别下这样执行�
 |T3||`begin; insert into t` 一行||
 |T4|`select count(*) from t;` 返回 100000|`select count(*) from t;` 返回 100002|`select count(*) from t;` 返回 100001|
 
-A 的读视图建在 C 插入之前，看不到 C 的行；B 的读视图建在 C 提交之后，还能看到自己未提交的插入；C 看得到自己已提交的行，看不到 B 未提交的。同一时刻三个答案都对，所以 InnoDB 没法存一个通用的总数，只能对每一行判断“对当前事务可见吗”（读视图的规则见《MySQL事务》）。MyISAM 也只是不带条件时快，带 WHERE 一样要扫。
+A 的读视图建在 C 插入之前，看不到 C 的行；B 的读视图建在 C 提交之后，还能看到自己未提交的插入；C 看得到自己已提交的行，看不到 B 未提交的。同一时刻三个答案都对，所以 InnoDB 没法存一个通用的总数，只能对每一行判断“对当前事务可见吗”（读视图的规则见[《MySQL事务》](4%20MySQL事务)）。MyISAM 也只是不带条件时快，带 WHERE 一样要扫。
 
 InnoDB 做的优化是挑最小的树来数：二级索引的叶子只存索引列和主键，比存整行的主键索引小得多，count(*) 遍历哪棵树结果都一样，所以 `select count(*) from t` 会扫 city 索引，EXPLAIN 显示 key=city、Extra 是 Using index。
 
@@ -993,7 +993,7 @@ B 看到了新订单，总数却没加。反过来先加 Redis 再插订单，B 
 
 两点细节：
 
-- **语句顺序**：先插订单、最后更新计数表。所有下单事务都要更新计数表的同一行，它是行锁竞争最激烈的地方，放在事务最后，持锁时间最短（两阶段锁见《MySQL锁详解》）。
+- **语句顺序**：先插订单、最后更新计数表。所有下单事务都要更新计数表的同一行，它是行锁竞争最激烈的地方，放在事务最后，持锁时间最短（两阶段锁见[《MySQL锁详解》](5%20MySQL锁详解)）。
 - **热点行拆成多行**：并发再高时，给计数表加一个 slot 列，预先为同一个计数插入 100 行，每次随机更新其中一行，读的时候求和：
 
 ```sql
